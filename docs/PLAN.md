@@ -117,8 +117,8 @@ Bluetooth; sa Bluetooth-a svakih 15 s pokuša preći na Wi‑Fi, a na Wi‑Fi-ju
 | `power.cancel` | – | `{"pending":null,"remaining_s":null}`; `not_ready` ako ništa nije zakazano |
 | `power.status` | – | `{"pending":"shutdown"\|"restart"\|null,"remaining_s"}` |
 | događaj `power.timer` | – | isto kao `power.status`, kad se tajmer postavi, otkaže ili ne uspije (tajmer živi u servisu i gubi se kad se servis restartuje) |
-| `volume.get` | – | `{"level":0-150,"muted":bool}` |
-| `volume.set` | `level` (0-100) | isto kao `get` |
+| `volume.get` | – | `{"level":0-150,"muted":bool,"max":100 ili 150}` (`max` je 150 kad je u GNOME-u uključeno pojačanje iznad 100%) |
+| `volume.set` | `level` (0-`max`) | isto kao `get` |
 | `volume.up` / `volume.down` | `step` (podrazumijevano 5) | isto kao `get` |
 | `volume.mute` | `muted` (bool, bez njega se prebacuje) | isto kao `get` |
 | `input.move` | `dx`, `dy` (pikseli, relativno) | `{}` |

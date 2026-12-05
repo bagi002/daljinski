@@ -51,7 +51,7 @@ fun QuickVolumeBar(remote: Remote, modifier: Modifier = Modifier) {
                     style = MaterialTheme.typography.labelLarge,
                 )
                 LinearProgressIndicator(
-                    progress = { ((v?.level ?: 0) / 100f).coerceIn(0f, 1f) },
+                    progress = { ((v?.level ?: 0) / (v?.max ?: 100).toFloat()).coerceIn(0f, 1f) },
                     modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
                     color = if (v?.muted == true) MaterialTheme.colorScheme.outline else VolumeFeature.accent,
                 )

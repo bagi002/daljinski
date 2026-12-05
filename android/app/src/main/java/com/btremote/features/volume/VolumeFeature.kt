@@ -51,6 +51,7 @@ object VolumeFeature : RemoteFeature {
     override val icon: ImageVector = Icons.AutoMirrored.Filled.VolumeUp
     override val accent = Color(0xFF2E9E5B)
     override val requiredModule = "volume"
+    private val BOOST_COLOR = Color(0xFFE08A1E)
 
     @Composable
     override fun Screen(remote: Remote, onBack: () -> Unit) {
@@ -68,13 +69,20 @@ object VolumeFeature : RemoteFeature {
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 val v = volume
+                val max = (v?.max ?: 100).toFloat()
+                val shown = dragging ?: v?.level?.toFloat() ?: 0f
+                val boosted = shown > 100f
                 Spacer(Modifier.height(16.dp))
                 Box(Modifier.size(180.dp), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(
-                        progress = { (dragging ?: v?.level?.toFloat() ?: 0f) / 100f },
+                        progress = { (shown / max).coerceIn(0f, 1f) },
                         modifier = Modifier.fillMaxSize(),
                         strokeWidth = 12.dp,
-                        color = if (v?.muted == true) MaterialTheme.colorScheme.outline else accent,
+                        color = when {
+                            v?.muted == true -> MaterialTheme.colorScheme.outline
+                            boosted -> BOOST_COLOR
+                            else -> accent
+                        },
                         trackColor = MaterialTheme.colorScheme.surfaceVariant,
                     )
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -83,12 +91,16 @@ object VolumeFeature : RemoteFeature {
                             fontSize = 48.sp,
                             fontWeight = FontWeight.Bold,
                         )
-                        if (v?.muted == true) Text("isključen", color = MaterialTheme.colorScheme.error)
+                        if (v?.muted == true) {
+                            Text("isključen", color = MaterialTheme.colorScheme.error)
+                        } else if (boosted) {
+                            Text("pojačano", color = BOOST_COLOR)
+                        }
                     }
                 }
                 Spacer(Modifier.height(24.dp))
                 Slider(
-                    value = dragging ?: v?.level?.toFloat()?.coerceAtMost(100f) ?: 0f,
+                    value = shown.coerceAtMost(max),
                     onValueChange = { dragging = it },
                     onValueChangeFinished = {
                         val target = dragging?.toInt()
@@ -100,10 +112,17 @@ object VolumeFeature : RemoteFeature {
                             }
                         }
                     },
-                    valueRange = 0f..100f,
+                    valueRange = 0f..max,
                     enabled = v != null,
                     modifier = Modifier.fillMaxWidth(),
                 )
+                if (max > 100f) {
+                    Text(
+                        "Pojačanje do ${max.toInt()}% je uključeno na računaru. Iznad 100% zvuk može krčati.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 Spacer(Modifier.height(24.dp))
                 Row(
                     Modifier.fillMaxWidth(),

@@ -37,10 +37,15 @@ def test_parse_wpctl_garbage():
 class FakeWpctl:
     """Glumi wpctl: pamti jačinu i mute, bilježi pozive."""
 
-    def __init__(self, volume=0.5, muted=False):
-        self.volume, self.muted, self.calls = volume, muted, []
+    def __init__(self, volume=0.5, muted=False, overamp=False):
+        self.volume, self.muted, self.overamp, self.calls = volume, muted, overamp, []
 
     async def __call__(self, cmd, timeout=10.0):
+        if cmd[0] == "gsettings":
+            assert cmd == volume_mod.OVERAMP_CMD
+            if self.overamp is None:
+                raise ActionFailed("komanda 'gsettings' nije instalirana")
+            return "true\n" if self.overamp else "false\n"
         assert cmd[0] == "wpctl"
         self.calls.append(cmd[1:])
         args = cmd[1:]
@@ -74,17 +79,36 @@ def volume(monkeypatch):
 
 async def test_volume_up_down_set(volume):
     mod, fake = volume
-    assert await mod.get() == {"level": 50, "muted": False}
-    assert await mod.up(step=10) == {"level": 60, "muted": False}
-    assert await mod.down() == {"level": 55, "muted": False}
-    assert await mod.set(level=30) == {"level": 30, "muted": False}
+    assert await mod.get() == {"level": 50, "muted": False, "max": 100}
+    assert await mod.up(step=10) == {"level": 60, "muted": False, "max": 100}
+    assert await mod.down() == {"level": 55, "muted": False, "max": 100}
+    assert await mod.set(level=30) == {"level": 30, "muted": False, "max": 100}
 
 
 async def test_volume_up_is_limited_to_100_and_unmutes(volume):
     mod, fake = volume
     fake.volume, fake.muted = 0.97, True
-    assert await mod.up(step=10) == {"level": 100, "muted": False}
+    assert await mod.up(step=10) == {"level": 100, "muted": False, "max": 100}
     assert ["set-volume", "-l", "1.0", "@DEFAULT_AUDIO_SINK@", "10%+"] in fake.calls
+
+
+async def test_volume_above_100_when_ubuntu_allows_it(volume):
+    mod, fake = volume
+    fake.overamp = True
+    fake.volume = 1.45
+    assert await mod.up(step=10) == {"level": 150, "muted": False, "max": 150}
+    assert ["set-volume", "-l", "1.5", "@DEFAULT_AUDIO_SINK@", "10%+"] in fake.calls
+    assert (await mod.set(level=120))["level"] == 120
+    with pytest.raises(BadArgs):
+        await mod.set(level=151)
+
+
+async def test_volume_set_above_100_refused_without_overamp(volume):
+    mod, fake = volume
+    with pytest.raises(BadArgs):
+        await mod.set(level=120)
+    fake.overamp = None  # nema gsettings-a -> ponaša se kao 100%
+    assert (await mod.get())["max"] == 100
 
 
 async def test_volume_mute(volume):

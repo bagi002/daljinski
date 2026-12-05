@@ -9,6 +9,9 @@ from ..module import Module, action
 from ..proc import run
 
 SINK = "@DEFAULT_AUDIO_SINK@"
+# Postavka „Pojačanje iznad 100%“ (Podešavanja -> Zvuk)
+OVERAMP_CMD = ["gsettings", "get", "org.gnome.desktop.sound", "allow-volume-above-100-percent"]
+OVERAMP_MAX = 150
 _VOLUME_RE = re.compile(r"Volume:\s*([0-9]*\.?[0-9]+)(.*)")
 
 
@@ -26,25 +29,40 @@ class VolumeModule(Module):
     async def _wpctl(self, *args: str) -> str:
         return await run(["wpctl", *args], timeout=5.0)
 
+    async def max_level(self) -> int:
+        """150 ako je u Ubuntu-u uključeno pojačanje iznad 100%, inače 100."""
+        try:
+            out = await run(OVERAMP_CMD, timeout=3.0)
+        except ActionFailed:
+            return 100
+        return OVERAMP_MAX if out.strip() == "true" else 100
+
+    async def _state(self, top: int) -> dict:
+        info = parse_wpctl_volume(await self._wpctl("get-volume", SINK))
+        info["max"] = top
+        return info
+
     @action("get")
     async def get(self) -> dict:
-        """Trenutni nivo (0-150, iznad 100 je pojačanje) i da li je zvuk isključen."""
-        return parse_wpctl_volume(await self._wpctl("get-volume", SINK))
+        """Trenutni nivo, najveći dozvoljeni (100 ili 150) i da li je zvuk isključen."""
+        return await self._state(await self.max_level())
 
     @action("set")
     async def set(self, level: int) -> dict:
-        if not 0 <= level <= 100:
-            raise BadArgs("level mora biti 0-100")
+        top = await self.max_level()
+        if not 0 <= level <= top:
+            raise BadArgs(f"level mora biti 0-{top}")
         await self._wpctl("set-volume", SINK, f"{level / 100:.2f}")
-        return await self.get()
+        return await self._state(top)
 
     @action("up")
     async def up(self, step: int = 5) -> dict:
-        """Pojačava (najviše do 100%) i uključuje zvuk ako je bio isključen."""
+        """Pojačava (najviše do 100%, ili 150% ako je pojačanje uključeno) i uključuje zvuk."""
         _check_step(step)
-        await self._wpctl("set-volume", "-l", "1.0", SINK, f"{step}%+")
+        top = await self.max_level()
+        await self._wpctl("set-volume", "-l", f"{top / 100:.1f}", SINK, f"{step}%+")
         await self._wpctl("set-mute", SINK, "0")
-        return await self.get()
+        return await self._state(top)
 
     @action("down")
     async def down(self, step: int = 5) -> dict:
