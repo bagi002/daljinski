@@ -22,6 +22,7 @@ import javax.net.SocketFactory
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.X509TrustManager
+import kotlin.concurrent.thread
 
 /**
  * TLS veza do računara preko Wi-Fi-ja. Ne vjeruje nijednom izdavaču sertifikata:
@@ -49,10 +50,17 @@ class TlsTransport private constructor(private val socket: SSLSocket) : Transpor
         }
     }
 
+    /**
+     * Zatvaranje TLS veze šalje računaru poruku (close_notify), a mrežu Android ne dozvoljava
+     * na glavnoj niti (NetworkOnMainThreadException). Zato se zatvara u pozadini i nikad
+     * ne baca izuzetak pozivaocu.
+     */
     override fun close() {
-        try {
-            socket.close()
-        } catch (_: IOException) {
+        thread(name = "daljinski-tls-close", isDaemon = true) {
+            try {
+                socket.close()
+            } catch (_: Exception) {
+            }
         }
     }
 
