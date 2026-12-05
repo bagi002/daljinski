@@ -28,7 +28,7 @@ Da servis radi odmah po paljenju računara, uključi automatsku prijavu:
 
 | Modul | Akcije | Napomena |
 |-------|--------|----------|
-| `system` | `hello`, `ping` | |
+| `system` | `hello`, `ping`, `wifi` | `wifi` daje podatke za Wi‑Fi vezu (ključ, otisak sertifikata), samo preko Bluetooth-a. |
 | `power` | `shutdown [delay_s]`, `restart [delay_s]`, `cancel`, `status` | Odgovor stiže odmah, akcija ide nakon `power.delay_s` (1.5 s) ili nakon `delay_s` (tajmer, do 24 h, sa obavještenjem na ekranu i minut prije gašenja). Prije toga se pita logind da li je dozvoljeno. Događaj `power.timer` kad se tajmer promijeni. |
 | `volume` | `get`, `set level`, `up step`, `down step`, `mute [muted]` | `wpctl` na podrazumijevanom izlazu. `up` ide najviše do 100% i uključuje zvuk ako je bio isključen. |
 | `input` | `move dx dy`, `click [button] [double]`, `button button pressed`, `scroll [dy] [dx]`, `key key [repeat]`, `text text` | Miš i tastatura za cijeli računar preko GNOME-ovog `org.gnome.Mutter.RemoteDesktop` API-ja (bez root-a). Sesija se otvara pri prvom pokretu i zatvara poslije 60 s neaktivnosti. Znakovi van ASCII-ja (č, ć, š…) kucaju se kao Ctrl+Shift+U + hex (IBus). `move` i `scroll` se ne bilježe u log. |

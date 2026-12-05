@@ -19,6 +19,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dev-tcp", action="store_true", help="uključi TCP na 127.0.0.1 (za razvoj i tools/cli.py)")
     parser.add_argument("--tcp-port", type=int, help="port za --dev-tcp (podrazumijevano iz config-a, 8765)")
     parser.add_argument("--no-bluetooth", action="store_true", help="ne pokreći Bluetooth (samo uz --dev-tcp)")
+    parser.add_argument("--no-wifi", action="store_true", help="ne pokreći Wi-Fi (TLS) vezu")
     parser.add_argument("--log-level", help="DEBUG, INFO, WARNING, ERROR")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     args = parser.parse_args(argv)
@@ -45,6 +46,12 @@ def main(argv: list[str] | None = None) -> int:
         from .transport.bluetooth import BluetoothTransport
 
         app.transports.append(BluetoothTransport(app.hub, config))
+    if config.wifi_enabled and not args.no_wifi:
+        from .transport.wifi import WifiTransport
+
+        wifi = WifiTransport(app.hub, config.wifi_port)
+        app.transports.append(wifi)
+        app.ctx.services["wifi"] = wifi
     if args.dev_tcp or config.dev_tcp_enabled:
         from .transport.tcp import TcpTransport
 

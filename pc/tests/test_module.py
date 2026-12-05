@@ -157,4 +157,4 @@ def test_discovery_respects_disabled(module_package):
 
 def test_real_modules_include_system():
     reg = build_registry(Context(Config()), disabled=["system"])
-    assert reg.describe()["system"] == ["hello", "ping"]
+    assert reg.describe()["system"] == ["hello", "ping", "wifi"]

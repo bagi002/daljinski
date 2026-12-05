@@ -30,6 +30,8 @@ class Config:
     bluetooth_spp_compat: bool = False
     dev_tcp_enabled: bool = False
     dev_tcp_port: int = 8765
+    wifi_enabled: bool = True
+    wifi_port: int = 8766
     action_timeout_s: float = 30.0
     raw: dict[str, Any] = field(default_factory=dict)
     path: Path | None = None
@@ -95,6 +97,16 @@ class Config:
         if not isinstance(enabled, bool):
             raise ConfigError("dev_tcp.enabled mora biti true ili false")
         cfg.dev_tcp_enabled = enabled
+
+        wifi = raw.get("wifi", {})
+        wport = wifi.get("port", cfg.wifi_port)
+        if not isinstance(wport, int) or not 1 <= wport <= 65535:
+            raise ConfigError("wifi.port mora biti broj 1-65535")
+        cfg.wifi_port = wport
+        wenabled = wifi.get("enabled", cfg.wifi_enabled)
+        if not isinstance(wenabled, bool):
+            raise ConfigError("wifi.enabled mora biti true ili false")
+        cfg.wifi_enabled = wenabled
 
         timeout = raw.get("action_timeout_s", cfg.action_timeout_s)
         if not isinstance(timeout, (int, float)) or timeout <= 0:

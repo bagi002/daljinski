@@ -22,6 +22,14 @@ channel = 22
 # spojiti obične terminal aplikacije bez podešavanja UUID-a. Samo za testiranje.
 spp_compat = false
 
+[wifi]
+# Brža veza preko kućne mreže; Bluetooth ostaje rezerva. Veza je šifrovana (TLS), a
+# telefon dobija tajni ključ samo preko uparene Bluetooth veze. Prima samo adrese iz
+# lokalne mreže. Ključ i sertifikat su u ~/.local/share/bt-remote/wifi/ (obriši folder
+# da napraviš nove; telefon ih preuzme sam pri sljedećem Bluetooth spajanju).
+enabled = true
+port = 8766
+
 [dev_tcp]
 # Razvojni TCP (za tools/cli.py), sluša samo na 127.0.0.1. Uključuje se i sa --dev-tcp.
 enabled = false

@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import asyncio
+import hmac
 import logging
 from typing import Any
 
+from .context import current_transport
 from .dispatcher import Dispatcher
-from .errors import BadRequest
+from .errors import BadRequest, RemoteError
 from .protocol import MAX_LINE_BYTES, LineSplitter, error_response, event_message, parse_request
 
 log = logging.getLogger(__name__)
@@ -19,8 +21,19 @@ _READ_CHUNK = 4096
 class Session:
     """Jedna veza sa klijentom. Zahtjevi se obrađuju paralelno, slanje ide kroz red."""
 
-    def __init__(self, hub: Hub, reader: asyncio.StreamReader, writer: asyncio.StreamWriter, peer: str, kind: str):
+    def __init__(
+        self,
+        hub: Hub,
+        reader: asyncio.StreamReader,
+        writer: asyncio.StreamWriter,
+        peer: str,
+        kind: str,
+        auth_token: str | None = None,
+    ):
         self.hub = hub
+        # Ako je postavljen, prva poruka mora biti system.hello sa ovim "token"-om.
+        self.auth_token = auth_token
+        self.authenticated = auth_token is None
         self.reader = reader
         self.writer = writer
         self.peer = peer
@@ -64,6 +77,17 @@ class Session:
             log.warning("[%s] neispravna poruka: %s", self.peer, e.message)
             await self._send(error_response(getattr(e, "request_id", None), e))
             return
+        if not self.authenticated:
+            token = req.args.get("token") if req.action == "system.hello" else None
+            assert self.auth_token is not None
+            if not isinstance(token, str) or not hmac.compare_digest(token.encode(), self.auth_token.encode()):
+                log.warning("[%s] odbijena veza: pogrešan ili nedostaje ključ (%s)", self.peer, req.action)
+                await self._send(error_response(req.id, RemoteError("pogrešan ključ za Wi-Fi vezu", "unauthorized")))
+                await asyncio.sleep(0.2)  # da odgovor stigne prije zatvaranja
+                self.close()
+                return
+            self.authenticated = True
+        current_transport.set(self.kind)
         await self._send(await self.hub.dispatcher.handle(req, self.peer))
 
     async def _send(self, data: bytes) -> None:
@@ -108,9 +132,14 @@ class Hub:
         self.sessions: set[Session] = set()
 
     def create_session(
-        self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter, peer: str, kind: str
+        self,
+        reader: asyncio.StreamReader,
+        writer: asyncio.StreamWriter,
+        peer: str,
+        kind: str,
+        auth_token: str | None = None,
     ) -> Session:
-        return Session(self, reader, writer, peer, kind)
+        return Session(self, reader, writer, peer, kind, auth_token)
 
     async def run_session(self, session: Session) -> None:
         self.sessions.add(session)

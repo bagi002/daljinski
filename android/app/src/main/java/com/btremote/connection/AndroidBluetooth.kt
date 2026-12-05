@@ -7,10 +7,14 @@ import android.bluetooth.BluetoothClass
 import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.Build
 import com.btremote.bluetooth.RfcommTransport
 import com.btremote.protocol.Protocol
 import com.btremote.protocol.Transport
+import com.btremote.wifi.TlsTransport
 import java.io.IOException
 
 /** Upareni uređaj za listu na ekranu "Izaberi računar". */
@@ -30,6 +34,27 @@ class AndroidBluetooth(private val context: Context) : BluetoothEnv {
     @SuppressLint("MissingPermission")
     override fun deviceName(address: String): String =
         if (hasPermission()) adapter?.getRemoteDevice(address)?.name ?: address else address
+
+    private val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+
+    /** Wi-Fi (ili Ethernet) mreža telefona, i kad Android za internet koristi mobilne podatke. */
+    private fun wifiNetwork(): Network? = try {
+        @Suppress("DEPRECATION")
+        connectivity.allNetworks.firstOrNull { n ->
+            connectivity.getNetworkCapabilities(n)?.let {
+                it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || it.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+            } == true
+        }
+    } catch (_: SecurityException) {
+        null
+    }
+
+    override fun onWifi(): Boolean = wifiNetwork() != null
+
+    override suspend fun connectWifi(host: String, port: Int, certSha256: String): Transport {
+        val network = wifiNetwork() ?: throw IOException("telefon nije na Wi-Fi mreži")
+        return TlsTransport.connect(host, port, certSha256, network.socketFactory)
+    }
 
     override suspend fun connect(address: String): Transport {
         val a = adapter ?: throw IOException("telefon nema Bluetooth")
@@ -68,4 +93,10 @@ class PrefsDeviceStore(context: Context) : DeviceStore {
     override var address: String?
         get() = prefs.getString("device_address", null)
         set(value) = prefs.edit().putString("device_address", value).apply()
+
+    override fun wifiInfo(address: String): WifiInfo? = WifiInfo.fromJson(prefs.getString("wifi_$address", null))
+
+    override fun saveWifiInfo(address: String, info: WifiInfo?) {
+        prefs.edit().apply { if (info == null) remove("wifi_$address") else putString("wifi_$address", info.toJson()) }.apply()
+    }
 }

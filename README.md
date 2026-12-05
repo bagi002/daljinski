@@ -1,6 +1,7 @@
 # 📱 Daljinski
 
-**Upravljaj Ubuntu računarom sa Android telefona preko Bluetooth-a.** Ne treba ti Wi‑Fi, internet nalog ni server: telefon razgovara direktno sa računarom.
+**Upravljaj Ubuntu računarom sa Android telefona.** Telefon razgovara direktno sa računarom: preko kućnog Wi‑Fi-ja kad je
+dostupan (brže, npr. za miša), a preko Bluetooth-a kad nije. Ne treba ti internet nalog ni server, a radi i bez Wi‑Fi-ja.
 
 Idealno za računar spojen na TV: zavališ se na kauč, na telefonu potražiš video, a on se pusti preko cijelog ekrana na računaru.
 
@@ -119,6 +120,14 @@ Daljinski koristi poseban Chrome profil. U prozoru Chrome-a koji daljinski otvor
 </details>
 
 <details>
+<summary><b>Aplikacija piše „Spojeno preko Bluetooth-a“ iako sam na Wi‑Fi-ju</b></summary>
+
+Telefon i računar moraju biti u istoj mreži (isti ruter). Aplikacija sama pokušava preći na Wi‑Fi svakih 15 sekundi.
+Ako imaš uključen firewall (`sudo ufw status`), otvori port: `sudo ufw allow 8766/tcp`.
+Mreže za goste i neki javni Wi‑Fi-jevi ne dozvoljavaju da se uređaji vide, pa tamo ostaje Bluetooth.
+</details>
+
+<details>
 <summary><b>Zašto zvuk sa telefona ne ide na računar?</b></summary>
 
 Namjerno je tako. Kad se telefon spoji radi daljinskog, Android bi inače poslao i muziku i pozive na zvučnike računara.
@@ -140,7 +149,11 @@ i dalje rade normalno. Ako ipak želiš staro ponašanje, obriši
 ## 🔒 Sigurnost
 
 - Komande primaju samo **upareni** telefoni sa liste `allowed_devices` (uparivanje upiše tvoj telefon tamo automatski).
-- Servis radi kao tvoj korisnik, bez `sudo`. Ne otvara nijedan mrežni port, osim opcionalnog razvojnog porta koji je dostupan samo sa samog računara.
+- **Wi‑Fi veza** (port 8766) je šifrovana (TLS). Telefon prvo mora biti uparen i spojen preko Bluetooth-a: tek tada
+  dobije tajni ključ i otisak sertifikata računara. Bez ključa računar odbija vezu, a prima samo adrese iz lokalne mreže.
+  Novi ključ: obriši `~/.local/share/bt-remote/wifi/` i restartuj servis (telefon ga preuzme sam preko Bluetooth-a).
+  Wi‑Fi se može isključiti u `~/.config/bt-remote/config.toml` (`[wifi] enabled = false`).
+- Servis radi kao tvoj korisnik, bez `sudo`.
 - Chrome se pokreće sa posebnim profilom, pa tvoj obični Chrome ostaje netaknut.
 
 ---

@@ -79,7 +79,7 @@ async def test_hello_lists_modules(service):
     assert res["ok"] and res["id"] == 1
     assert res["data"]["protocol"] == 1
     assert res["data"]["hostname"] == socket.gethostname()
-    assert res["data"]["modules"]["system"] == ["hello", "ping"]
+    assert res["data"]["modules"]["system"] == ["hello", "ping", "wifi"]
     assert res["data"]["modules"]["test"] == ["boom", "emit", "slow"]
     c.close()
 

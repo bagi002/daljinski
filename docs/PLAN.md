@@ -87,6 +87,11 @@ Svaka poruka je jedan JSON objekat u UTF-8, završen znakom `\n`. Polje `v` je v
 
 **Kodovi grešaka:** `bad_request` (poruka nije ispravan zahtjev: loš JSON, nedostaju polja, preduga poruka; `id` je `null` ako se ne može pročitati), `unknown_action`, `bad_args`, `not_ready` (npr. Chrome nije pokrenut), `failed` (akcija nije uspjela ili je istekla), `internal`.
 
+**Wi‑Fi:** isti protokol ide i preko TLS-a na portu 8766 (`transport/wifi.py`). Telefon podatke za vezu dobije
+akcijom `system.wifi` preko Bluetooth-a, provjerava otisak sertifikata (SHA-256), a prva poruka preko Wi‑Fi-ja mora
+biti `system.hello` sa `token`; inače računar odgovori `unauthorized` i zatvori vezu. Telefon prvo pokuša Wi‑Fi, pa
+Bluetooth; sa Bluetooth-a svakih 15 s pokuša preći na Wi‑Fi, a na Wi‑Fi-ju svakih 5 s šalje `system.ping`.
+
 **Rukovanje (handshake):** prva poruka telefona poslije spajanja je `system.hello`. PC odgovara listom modula i akcija koje podržava, a telefon prikazuje samo funkcionalnosti koje PC ima:
 ```json
 {"v":1,"type":"req","id":1,"action":"system.hello","args":{"client":"android","app_version":"0.1.0"}}
@@ -102,8 +107,9 @@ Svaka poruka je jedan JSON objekat u UTF-8, završen znakom `\n`. Polje `v` je v
 
 | Akcija | Argumenti | Vraća (`data`) |
 |--------|-----------|----------------|
-| `system.hello` | `client`, `app_version` | vidi gore |
+| `system.hello` | `client`, `app_version`, `token` (samo preko Wi‑Fi-ja) | vidi gore, plus `"transport":"bluetooth"\|"wifi"` |
 | `system.ping` | – | `{"pong":true}` |
+| `system.wifi` | – | `{"enabled","port","addresses":[...],"token","cert_sha256"}`; daje se samo preko Bluetooth-a (i lokalnog razvojnog TCP-a), preko Wi‑Fi-ja vraća `unauthorized` |
 | `power.shutdown` | `delay_s` (0-86400, podrazumijevano 0) | `{"in_s","pending","remaining_s"}`. Sa 0 se izvrši 1-2 s poslije odgovora; sa `delay_s` je to tajmer (obavještenje na PC-u odmah i minut prije gašenja) |
 | `power.restart` | `delay_s` | isto |
 | `power.cancel` | – | `{"pending":null,"remaining_s":null}`; `not_ready` ako ništa nije zakazano |

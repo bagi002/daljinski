@@ -18,7 +18,8 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BluetoothDisabled
-import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Bluetooth
+import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.SyncProblem
@@ -118,10 +119,14 @@ private fun ConnectedBanner(state: ConnectionState.Connected) {
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Icon(
+                if (state.wifi) Icons.Filled.Wifi else Icons.Filled.Bluetooth,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+            )
             Spacer(Modifier.size(12.dp))
             Column {
-                Text("Spojeno", style = MaterialTheme.typography.labelMedium)
+                Text(if (state.wifi) "Spojeno preko Wi‑Fi-ja" else "Spojeno preko Bluetooth-a", style = MaterialTheme.typography.labelMedium)
                 Text(state.hostname, style = MaterialTheme.typography.titleMedium)
             }
         }

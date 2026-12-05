@@ -2,12 +2,17 @@
 
 from __future__ import annotations
 
+from contextvars import ContextVar
 from typing import TYPE_CHECKING, Any, Callable
 
 from .config import Config
 
 if TYPE_CHECKING:
     from .module import ModuleRegistry
+
+
+# Preko čega je stigao zahtjev koji se trenutno obrađuje: "bluetooth", "wifi" ili "tcp".
+current_transport: ContextVar[str] = ContextVar("current_transport", default="")
 
 
 class Context:
