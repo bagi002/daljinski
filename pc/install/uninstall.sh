@@ -11,6 +11,11 @@ systemctl --user disable --now bt-remote.service 2>/dev/null || true
 rm -f "$UNIT_FILE"
 systemctl --user daemon-reload
 rm -rf "$DATA_DIR/venv"
+WP_CONF="${XDG_CONFIG_HOME:-$HOME/.config}/wireplumber/wireplumber.conf.d/51-daljinski-bez-zvuka-sa-telefona.conf"
+if [ -f "$WP_CONF" ]; then
+    rm -f "$WP_CONF"
+    systemctl --user restart wireplumber 2>/dev/null || true
+fi
 echo "Servis i Python okruženje uklonjeni."
 
 if [ "${1:-}" = "--purge" ]; then

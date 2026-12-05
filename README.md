@@ -47,7 +47,7 @@ Računar prihvata uparivanje sam i pamti tvoj telefon kao jedini koji smije da u
 
 1. Na telefonu otvori **[Daljinski.apk](https://github.com/bagi002/daljinski/releases/latest/download/Daljinski.apk)** i preuzmi ga.
 2. Otvori preuzeti fajl i instaliraj ga. Telefon će pitati da li dozvoljavaš instalaciju iz preglednika: dozvoli.
-3. Otvori **Daljinski**, dozvoli Bluetooth i izaberi svoj računar sa liste.
+3. Otvori **Daljinski** i dozvoli Bluetooth. Aplikacija sama pronađe računar sa daljinskim i spoji se (ako ih ima više, izabereš jedan).
 
 Gotovo! 🎉
 
@@ -116,6 +116,15 @@ uključen IBus: *Settings → Keyboard* (na Ubuntu-u je uključen podrazumijevan
 <summary><b>Hoću da budem prijavljen na svoj YouTube/Google nalog</b></summary>
 
 Daljinski koristi poseban Chrome profil. U prozoru Chrome-a koji daljinski otvori prijavi se na svoj Google nalog jednom; prijava ostaje zapamćena.
+</details>
+
+<details>
+<summary><b>Zašto zvuk sa telefona ne ide na računar?</b></summary>
+
+Namjerno je tako. Kad se telefon spoji radi daljinskog, Android bi inače poslao i muziku i pozive na zvučnike računara.
+Instalacija zato isključuje da računar glumi Bluetooth zvučnik za telefone. Zvučnici i slušalice spojeni *na* računar
+i dalje rade normalno. Ako ipak želiš staro ponašanje, obriši
+`~/.config/wireplumber/wireplumber.conf.d/51-daljinski-bez-zvuka-sa-telefona.conf` i pokreni `systemctl --user restart wireplumber`.
 </details>
 
 <details>

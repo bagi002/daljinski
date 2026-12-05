@@ -50,6 +50,19 @@ else
     echo "    napravljena iz config.example.toml"
 fi
 
+# Računar ne smije glumiti Bluetooth zvučnik za telefon (inače zvuk telefona ode na računar
+# čim se telefon spoji radi daljinskog). Zvučnici/slušalice spojeni NA računar i dalje rade.
+WP_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/wireplumber/wireplumber.conf.d"
+WP_CONF="51-daljinski-bez-zvuka-sa-telefona.conf"
+if command -v wireplumber >/dev/null; then
+    if ! cmp -s "$SRC_DIR/install/$WP_CONF" "$WP_DIR/$WP_CONF" 2>/dev/null; then
+        say "Zvuk sa telefona ostaje na telefonu: $WP_DIR/$WP_CONF"
+        mkdir -p "$WP_DIR"
+        cp "$SRC_DIR/install/$WP_CONF" "$WP_DIR/$WP_CONF"
+        systemctl --user restart wireplumber 2>/dev/null || true
+    fi
+fi
+
 say "Systemd servis: $UNIT_DIR/$UNIT"
 mkdir -p "$UNIT_DIR"
 sed "s|@SRC_DIR@|$SRC_DIR|g" "$SRC_DIR/install/$UNIT" > "$UNIT_DIR/$UNIT"

@@ -2,6 +2,10 @@ package com.btremote
 
 import android.Manifest
 import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.IntentFilter
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -29,6 +33,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
@@ -140,7 +146,9 @@ private fun AppNavigation(app: App) {
         }
         if (state == ConnectionState.NoDevice && !openedChooser) {
             openedChooser = true
-            nav.navigate("connect")
+            // Tačno jedan upareni računar sa daljinskim: spoji se odmah, bez biranja.
+            val ready = app.bluetooth.pairedDevices().filter { it.hasRemoteService }
+            if (ready.size == 1) connection.selectDevice(ready[0].address) else nav.navigate("connect")
         }
     }
 
@@ -172,7 +180,20 @@ private fun AppNavigation(app: App) {
                 var devices by remember { mutableStateOf(app.bluetooth.pairedDevices()) }
                 LifecycleResumeEffect(Unit) {
                     devices = app.bluetooth.pairedDevices() // osvježi kad se vratiš iz podešavanja
+                    app.bluetooth.refreshServices()
                     onPauseOrDispose { }
+                }
+                // Odgovori na SDP upit (refreshServices) stižu kao ACTION_UUID.
+                DisposableEffect(Unit) {
+                    val receiver = object : BroadcastReceiver() {
+                        override fun onReceive(c: Context, intent: Intent) {
+                            devices = app.bluetooth.pairedDevices()
+                        }
+                    }
+                    ContextCompat.registerReceiver(
+                        context, receiver, IntentFilter(BluetoothDevice.ACTION_UUID), ContextCompat.RECEIVER_EXPORTED,
+                    )
+                    onDispose { context.unregisterReceiver(receiver) }
                 }
                 ConnectScreen(
                     devices = devices,
@@ -180,6 +201,10 @@ private fun AppNavigation(app: App) {
                     onSelect = {
                         connection.selectDevice(it.address)
                         nav.popBackStack("home", inclusive = false)
+                    },
+                    onRefresh = {
+                        devices = app.bluetooth.pairedDevices()
+                        app.bluetooth.refreshServices()
                     },
                     onOpenBluetoothSettings = { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) },
                     onBack = { nav.popBackStack() },

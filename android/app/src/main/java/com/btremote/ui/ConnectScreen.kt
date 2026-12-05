@@ -3,82 +3,126 @@ package com.btremote.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Computer
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.RadioButtonChecked
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SettingsBluetooth
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.btremote.connection.PairedDevice
 import com.btremote.ui.components.FeatureScaffold
 
+/**
+ * Izbor računara: mogu se izabrati samo upareni uređaji na kojima radi daljinski servis.
+ * Ostali upareni uređaji (zvučnici, telefoni…) su sakriveni ispod, bez mogućnosti izbora.
+ */
 @Composable
 fun ConnectScreen(
     devices: List<PairedDevice>,
     selectedAddress: String?,
     onSelect: (PairedDevice) -> Unit,
+    onRefresh: () -> Unit,
     onOpenBluetoothSettings: () -> Unit,
     onBack: () -> Unit,
 ) {
-    FeatureScaffold("Izaberi računar", onBack) { padding ->
+    val computers = devices.filter { it.hasRemoteService }
+    val others = devices.filterNot { it.hasRemoteService }
+    var showOthers by rememberSaveable { mutableStateOf(false) }
+
+    FeatureScaffold("Izaberi računar", onBack, actions = {
+        IconButton(onClick = onRefresh) { Icon(Icons.Filled.Refresh, contentDescription = "Osvježi") }
+    }) { padding ->
         LazyColumn(
             Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (devices.isEmpty()) {
-                item { Text("Nema uparenih Bluetooth uređaja.", style = MaterialTheme.typography.bodyLarge) }
-            }
-            items(devices, key = { it.address }) { d ->
-                Card(onClick = { onSelect(d) }) {
-                    ListItem(
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        leadingContent = {
-                            Icon(
-                                if (d.address == selectedAddress) Icons.Filled.RadioButtonChecked else Icons.Filled.Computer,
-                                contentDescription = null,
-                            )
-                        },
-                        headlineContent = { Text(d.name) },
-                        supportingContent = { Text(d.address) },
-                        trailingContent = if (d.hasRemoteService) {
-                            { AssistChip(onClick = { onSelect(d) }, label = { Text("daljinski") }) }
-                        } else {
-                            null
-                        },
+            if (computers.isEmpty()) {
+                item {
+                    Text(
+                        "Nijedan upareni računar nema pokrenut daljinski.",
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.padding(vertical = 8.dp),
                     )
+                }
+            }
+            items(computers, key = { it.address }) { d ->
+                Card(onClick = { onSelect(d) }) {
+                    DeviceRow(d, selected = d.address == selectedAddress)
+                }
+            }
+            if (others.isNotEmpty()) {
+                item {
+                    TextButton(onClick = { showOthers = !showOthers }) {
+                        Icon(if (showOthers) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, contentDescription = null)
+                        Text("  Ostali upareni uređaji (${others.size}): bez daljinskog")
+                    }
+                }
+                if (showOthers) {
+                    items(others, key = { it.address }) { d ->
+                        Card(Modifier.alpha(0.45f)) { DeviceRow(d, selected = false) }
+                    }
                 }
             }
             item {
                 Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Računar nije na listi?", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "1. Na računaru mora raditi bt-remote servis.\n" +
+                        "1. Na računaru mora raditi daljinski (bt-remote servis).\n" +
                             "2. Upari telefon sa računarom u Bluetooth podešavanjima telefona " +
                             "(na računaru: bt-remote-pair --add-to-config).\n" +
-                            "3. Vrati se ovdje i izaberi računar.",
+                            "3. Vrati se ovdje i pritisni Osvježi.",
                         style = MaterialTheme.typography.bodyMedium,
                     )
-                    OutlinedButton(onClick = onOpenBluetoothSettings) {
-                        Icon(Icons.Filled.SettingsBluetooth, contentDescription = null)
-                        Text("  Bluetooth podešavanja")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedButton(onClick = onRefresh) {
+                            Icon(Icons.Filled.Refresh, contentDescription = null)
+                            Text("  Osvježi")
+                        }
+                        OutlinedButton(onClick = onOpenBluetoothSettings) {
+                            Icon(Icons.Filled.SettingsBluetooth, contentDescription = null)
+                            Text("  Bluetooth")
+                        }
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun DeviceRow(d: PairedDevice, selected: Boolean) {
+    ListItem(
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        leadingContent = {
+            Icon(if (selected) Icons.Filled.RadioButtonChecked else Icons.Filled.Computer, contentDescription = null)
+        },
+        headlineContent = { Text(d.name) },
+        supportingContent = { Text(if (selected) "Izabran" else d.address) },
+    )
 }

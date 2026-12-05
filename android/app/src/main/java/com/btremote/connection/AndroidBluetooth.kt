@@ -3,6 +3,7 @@ package com.btremote.connection
 import android.Manifest
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothClass
 import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.pm.PackageManager
@@ -44,6 +45,21 @@ class AndroidBluetooth(private val context: Context) : BluetoothEnv {
             val hasService = d.uuids.orEmpty().any { it.uuid == Protocol.SERVICE_UUID }
             PairedDevice(d.address, d.name ?: d.address, hasService)
         }.sortedWith(compareByDescending<PairedDevice> { it.hasRemoteService }.thenBy { it.name.lowercase() })
+    }
+
+    /**
+     * Ponovo pita upareni računare koje servise nude (SDP). Lista servisa koju Android
+     * pamti zna biti stara, npr. ako je računar uparen prije instalacije daljinskog.
+     * Rezultat stiže kao BluetoothDevice.ACTION_UUID.
+     */
+    @SuppressLint("MissingPermission")
+    fun refreshServices() {
+        val a = adapter ?: return
+        if (!hasPermission()) return
+        a.bondedDevices.orEmpty()
+            .filter { it.bluetoothClass?.majorDeviceClass == BluetoothClass.Device.Major.COMPUTER }
+            .filter { d -> d.uuids.orEmpty().none { it.uuid == Protocol.SERVICE_UUID } }
+            .forEach { runCatching { it.fetchUuidsWithSdp() } }
     }
 }
 
