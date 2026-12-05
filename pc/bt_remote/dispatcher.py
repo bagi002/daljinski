@@ -21,8 +21,10 @@ class Dispatcher:
     async def handle(self, req: Request, peer: str = "?") -> bytes:
         started = time.monotonic()
         deadline = asyncio.timeout(self.action_timeout_s)
+        quiet = False
         try:
             bound = self.registry.get_action(req.action)
+            quiet = bound.quiet
             async with deadline:
                 data = await bound.call(req.args)
         except RemoteError as e:
@@ -38,7 +40,7 @@ class Dispatcher:
         except Exception as e:
             log.exception("[%s] neočekivana greška u akciji %s", peer, req.action)
             return error_response(req.id, RemoteError(f"interna greška: {type(e).__name__}: {e}", "internal"))
-        self._log(peer, req, started, "ok", logging.INFO)
+        self._log(peer, req, started, "ok", logging.DEBUG if quiet else logging.INFO)
         return ok_response(req.id, data)
 
     @staticmethod

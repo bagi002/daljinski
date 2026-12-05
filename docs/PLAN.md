@@ -113,6 +113,12 @@ Svaka poruka je jedan JSON objekat u UTF-8, završen znakom `\n`. Polje `v` je v
 | `volume.set` | `level` (0-100) | isto kao `get` |
 | `volume.up` / `volume.down` | `step` (podrazumijevano 5) | isto kao `get` |
 | `volume.mute` | `muted` (bool, bez njega se prebacuje) | isto kao `get` |
+| `input.move` | `dx`, `dy` (pikseli, relativno) | `{}` |
+| `input.click` | `button` (`left`/`right`/`middle`), `double` (bool) | `{}` |
+| `input.button` | `button`, `pressed` (bool) | `{}`: drži/pušta dugme (prevlačenje) |
+| `input.scroll` | `dy` (koraci, + = dolje), `dx` | `{}` |
+| `input.key` | `key`: ime ili kombinacija (`enter`, `backspace`, `ctrl+c`, `alt+tab`, `super`, `f11`…), `repeat` (1-200) | `{}`: ide u prozor koji je u fokusu |
+| `input.text` | `text` (do 2000 znakova) | `{"typed"}`: ASCII kao tipke, ostalo preko Ctrl+Shift+U |
 | `browser.open` | `url` (opciono, podrazumijevano google.com) | `{}` |
 | `browser.search` | `query` | `{}` (otvara Google pretragu) |
 | `browser.type` | `text` | `{"field","focused_now"}`: kuca u polje u fokusu. Ako nijedno nije u fokusu, fokusira prvo vidljivo polje (npr. pretragu) i označi stari tekst da ga novi zamijeni. Bez polja vraća `not_ready`. |

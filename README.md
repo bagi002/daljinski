@@ -8,6 +8,7 @@ Idealno za računar spojen na TV: zavališ se na kauč, na telefonu potražiš v
 |---|---|
 | ▶️ **YouTube** | Pretraga sa telefona (ista lista kao na ekranu računara), puštanje preko cijelog ekrana, pauza, premotavanje, klizač, **sljedeći video**, **preskakanje reklame**, **izbor kvaliteta** |
 | 🔊 **Zvuk** | Glasnije, tiše, isključi zvuk, klizač. Dugmad za jačinu zvuka na telefonu mijenjaju zvuk računara (može se isključiti). |
+| 🖱️ **Miš i tastatura** | Telefon kao touchpad (klik, desni klik sa dva prsta, skrolovanje sa dva prsta, prevlačenje) i tastatura za bilo koji program, sa našim slovima i prečicama (Ctrl+C, Alt+Tab, Super…) |
 | 🌐 **Browser** | Otvori Chrome, pretraži Google, kucaj u polja na stranici sa tastature telefona, Enter, Briši, Tab, nazad |
 | ⏻ **Gašenje** | Ugasi ili restartuj računar, ili **ugasi kasnije** (15 min, 30 min, 1 h… ili koliko hoćeš), sa odbrojavanjem i dugmetom za otkazivanje |
 
@@ -101,6 +102,14 @@ YouTube povremeno mijenja svoju stranicu. Ažuriraj daljinski:
 ```bash
 cd ~/daljinski && git pull && ./pc/install/install.sh
 ```
+</details>
+
+<details>
+<summary><b>Miš i tastatura ne rade</b></summary>
+
+Rade samo u GNOME okruženju (podrazumijevano na Ubuntu-u). Dok ih koristiš, GNOME u gornjoj traci može prikazati
+ikonicu daljinskog upravljanja; nestane minut poslije zadnjeg pokreta. Ako slova č, ć, š, đ, ž ne izlaze, provjeri da je
+uključen IBus: *Settings → Keyboard* (na Ubuntu-u je uključen podrazumijevano).
 </details>
 
 <details>

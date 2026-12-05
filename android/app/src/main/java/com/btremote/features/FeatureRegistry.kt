@@ -1,6 +1,7 @@
 package com.btremote.features
 
 import com.btremote.features.browser.BrowserFeature
+import com.btremote.features.input.InputFeature
 import com.btremote.features.power.PowerFeature
 import com.btremote.features.volume.VolumeFeature
 import com.btremote.features.youtube.YoutubeFeature
@@ -10,6 +11,7 @@ object FeatureRegistry {
     val all: List<RemoteFeature> = listOf(
         YoutubeFeature,
         VolumeFeature,
+        InputFeature,
         BrowserFeature,
         PowerFeature,
     )

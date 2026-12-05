@@ -1,5 +1,8 @@
 package com.btremote
 
+import com.btremote.features.input.TypingDiff
+import com.btremote.features.input.pointerDelta
+import com.btremote.features.input.typingDiff
 import com.btremote.features.power.PowerTimer
 import com.btremote.features.power.minutesLabel
 import com.btremote.features.power.parsePowerTimer
@@ -69,6 +72,29 @@ class FeatureParsingTest {
         assertEquals("45 min", minutesLabel(45))
         assertEquals("2 h", minutesLabel(120))
         assertEquals("1 h 30 min", minutesLabel(90))
+    }
+
+    @Test
+    fun typingDiffSendsOnlyTheChange() {
+        assertEquals(TypingDiff(0, "b"), typingDiff("a", "ab"))
+        assertEquals(TypingDiff(1, ""), typingDiff("ab", "a"))
+        assertEquals(TypingDiff(0, ""), typingDiff("ab", "ab"))
+        // autokorekcija: "teh " -> "the "
+        assertEquals(TypingDiff(3, "he "), typingDiff("teh ", "the "))
+        assertEquals(TypingDiff(3, ""), typingDiff("čao", ""))
+        // emoji (dva Java znaka) se briše jednim Backspace-om
+        assertEquals(TypingDiff(1, ""), typingDiff("a\uD83D\uDE00", "a"))
+        assertEquals(TypingDiff(1, "\uD83D\uDE01"), typingDiff("\uD83D\uDE00", "\uD83D\uDE01"))
+    }
+
+    @Test
+    fun pointerAcceleratesFastMoves() {
+        assertEquals(2.16f, pointerDelta(2f, 0f).first, 0.001f)
+        assertEquals(0f, pointerDelta(2f, 0f).second, 0.001f)
+        val slow = pointerDelta(5f, 0f).first / 5f
+        val fast = pointerDelta(100f, 0f).first / 100f
+        assert(fast > slow)
+        assertEquals(3f, fast, 0.001f)
     }
 
     @Test

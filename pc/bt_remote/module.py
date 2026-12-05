@@ -32,14 +32,19 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 _ACTION_ATTR = "_bt_remote_action"
+_QUIET_ATTR = "_bt_remote_quiet"
 _MISSING = inspect.Parameter.empty
 
 
-def action(name: str | None = None) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
-    """Označava metodu modula kao akciju dostupnu telefonu."""
+def action(name: str | None = None, *, quiet: bool = False) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
+    """Označava metodu modula kao akciju dostupnu telefonu.
+
+    quiet=True: uspješni pozivi se ne bilježe u log (npr. pomjeranje miša, desetine puta u sekundi).
+    """
 
     def deco(fn: Callable[..., Any]) -> Callable[..., Any]:
         setattr(fn, _ACTION_ATTR, name or fn.__name__)
+        setattr(fn, _QUIET_ATTR, quiet)
         return fn
 
     return deco
@@ -153,6 +158,7 @@ class BoundAction:
         self.name = action_name
         self.full_name = f"{module.name}.{action_name}"
         self.fn = getattr(module, method_name)
+        self.quiet = bool(getattr(self.fn, _QUIET_ATTR, False))
         self.params = _params_for(self.fn)
 
     def bind_args(self, args: dict[str, Any]) -> dict[str, Any]:
