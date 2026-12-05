@@ -8,7 +8,7 @@ Idealno za računar spojen na TV: zavališ se na kauč, na telefonu potražiš v
 | | Šta može |
 |---|---|
 | ▶️ **YouTube** | Pretraga sa telefona (ista lista kao na ekranu računara) ili nalijepljen YouTube link, puštanje preko cijelog ekrana, pauza, premotavanje, klizač, **sljedeći video**, **preskakanje reklame**, **izbor kvaliteta** |
-| 🔊 **Zvuk** | Glasnije, tiše, isključi zvuk, klizač. Dugmad za jačinu zvuka na telefonu mijenjaju zvuk računara (može se isključiti). |
+| 🔊 **Zvuk** | Glasnije, tiše, isključi zvuk, klizač. Do 150% ako je u Ubuntu-u uključeno „Pojačanje iznad 100%“. Dugmad za jačinu zvuka na telefonu mijenjaju zvuk računara (može se isključiti). |
 | 🖱️ **Miš i tastatura** | Telefon kao touchpad (klik, desni klik sa dva prsta, skrolovanje sa dva prsta, prevlačenje) i tastatura za bilo koji program, sa našim slovima i prečicama (Ctrl+C, Alt+Tab, Super…) |
 | 🌐 **Browser** | Otvori Chrome, pretraži Google, kucaj u polja na stranici sa tastature telefona, Enter, Briši, Tab, nazad |
 | ⏻ **Gašenje** | Ugasi ili restartuj računar, ili **ugasi kasnije** (15 min, 30 min, 1 h… ili koliko hoćeš), sa odbrojavanjem i dugmetom za otkazivanje |
