@@ -31,6 +31,7 @@ class App : Application() {
         settings = AppSettings(this)
         bluetooth = AndroidBluetooth(this)
         connection = ConnectionManager(bluetooth, PrefsDeviceStore(this), appScope, BuildConfig.VERSION_NAME)
+        holdLowLatencyWifiWhileConnected()
 
         // Veza radi dok je aplikacija u prvom planu, i još 30 s nakon što ode u pozadinu.
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
@@ -46,6 +47,28 @@ class App : Application() {
                 }
             }
         })
+    }
+
+    /**
+     * Android u štednji energije zadržava Wi-Fi pakete i do nekoliko stotina ms, pa miš
+     * trza. Dok je veza preko Wi-Fi-ja, držimo Wi-Fi u režimu niskog kašnjenja
+     * (sistem ga ionako poštuje samo dok je aplikacija u prvom planu).
+     */
+    private fun holdLowLatencyWifiWhileConnected() {
+        val wifi = applicationContext.getSystemService(android.content.Context.WIFI_SERVICE) as android.net.wifi.WifiManager
+        val mode = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            android.net.wifi.WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+        } else {
+            @Suppress("DEPRECATION")
+            android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF
+        }
+        val lock = wifi.createWifiLock(mode, "daljinski:niska-latencija").apply { setReferenceCounted(false) }
+        appScope.launch {
+            connection.state.collect { s ->
+                val onWifi = s is com.btremote.connection.ConnectionState.Connected && s.wifi
+                runCatching { if (onWifi) lock.acquire() else if (lock.isHeld) lock.release() }
+            }
+        }
     }
 
     companion object {

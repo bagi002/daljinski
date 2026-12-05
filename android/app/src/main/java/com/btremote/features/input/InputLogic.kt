@@ -4,6 +4,9 @@ import com.btremote.connection.Remote
 import com.btremote.protocol.jsonArgs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -50,26 +53,45 @@ class MotionSender(private val remote: Remote, private val onError: (Exception) 
         signal.trySend(Unit)
     }
 
-    suspend fun run() {
+    /**
+     * Najviše MAX_IN_FLIGHT zahtjeva putuje u isto vrijeme: jedan zakašnjeli odgovor
+     * (Wi-Fi zna povremeno kasniti) ne zaustavlja kursor, a veza se ipak ne zaguši.
+     */
+    suspend fun run() = coroutineScope {
+        val slots = Semaphore(MAX_IN_FLIGHT)
         for (u in signal) {
-            val (x, y, s) = synchronized(this) {
-                val r = Triple(dx, dy, scroll)
+            slots.acquire()
+            val (x, y, s) = synchronized(this@MotionSender) {
                 val ix = dx.roundToInt()
                 val iy = dy.roundToInt()
                 // ostatak ispod piksela čuvamo za sljedeći put
-                dx -= ix; dy -= iy; scroll = 0
-                Triple(ix, iy, r.third)
+                dx -= ix; dy -= iy
+                val st = scroll
+                scroll = 0
+                Triple(ix, iy, st)
             }
-            try {
-                if (x != 0 || y != 0) {
-                    remote.call("input.move", jsonArgs("dx" to x.coerceIn(-2000, 2000), "dy" to y.coerceIn(-2000, 2000)))
+            if (x == 0 && y == 0 && s == 0) {
+                slots.release()
+                continue
+            }
+            launch {
+                try {
+                    if (x != 0 || y != 0) {
+                        remote.call("input.move", jsonArgs("dx" to x.coerceIn(-2000, 2000), "dy" to y.coerceIn(-2000, 2000)))
+                    }
+                    if (s != 0) remote.call("input.scroll", jsonArgs("dy" to s.coerceIn(-50, 50)))
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    onError(e)
+                } finally {
+                    slots.release()
                 }
-                if (s != 0) remote.call("input.scroll", jsonArgs("dy" to s.coerceIn(-50, 50)))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                onError(e)
             }
         }
+    }
+
+    companion object {
+        const val MAX_IN_FLIGHT = 3
     }
 }

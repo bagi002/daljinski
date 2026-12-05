@@ -128,6 +128,20 @@ Mreže za goste i neki javni Wi‑Fi-jevi ne dozvoljavaju da se uređaji vide, p
 </details>
 
 <details>
+<summary><b>Miš povremeno trza</b></summary>
+
+Najčešći uzrok je štednja energije na Wi‑Fi kartici računara: kartica „drijema“ i zadržava pakete i po par stotina
+milisekundi (provjera: `iw dev` pa `iw dev <ime> get power_save`). Isključi je za svoju Wi‑Fi mrežu:
+
+```bash
+nmcli connection modify "$(nmcli -g GENERAL.CONNECTION device show "$(nmcli -g DEVICE,TYPE device | grep ':wifi$' | cut -d: -f1 | head -1)")" 802-11-wireless.powersave 2
+nmcli device reapply "$(nmcli -g DEVICE,TYPE device | grep ':wifi$' | cut -d: -f1 | head -1)"
+```
+
+Računar spojen kablom nema ovaj problem. Na telefonu aplikacija sama isključuje štednju dok je otvorena.
+</details>
+
+<details>
 <summary><b>Zašto zvuk sa telefona ne ide na računar?</b></summary>
 
 Namjerno je tako. Kad se telefon spoji radi daljinskog, Android bi inače poslao i muziku i pozive na zvučnike računara.
