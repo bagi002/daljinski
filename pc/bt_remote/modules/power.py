@@ -105,6 +105,11 @@ class PowerModule(Module):
         # busctl ispisuje npr.: s "yes"
         if '"yes"' not in answer:
             raise ActionFailed(f"sistem ne dozvoljava {label} bez lozinke (logind kaže: {answer.strip()})")
+        # Ponovna provjera poslije čekanja na logind: drugi zahtjev je možda u
+        # međuvremenu zakazao svoj tajmer. Od ove provjere do upisa nema čekanja,
+        # pa dva tajmera ne mogu postojati istovremeno.
+        if self._is_pending():
+            raise NotReady("gašenje ili restart je već zakazan; prvo ga otkaži")
         wait = max(float(delay_s), self.delay_s)
         self.log.warning("%s za %.1f s, na zahtjev sa telefona", label, wait)
         self._kind, self._at = kind, time.monotonic() + wait

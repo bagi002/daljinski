@@ -31,6 +31,20 @@ async def run(cmd: list[str], timeout: float = 10.0) -> str:
         proc.kill()
         await proc.wait()
         raise ActionFailed(f"komanda '{cmd[0]}' nije završila za {timeout:g} s") from None
+    except asyncio.CancelledError:
+        # Zahtjev je otkazan (telefon se odspojio, istekao rok dispečera): komanda ne
+        # smije ostati da radi sama.
+        if proc.returncode is None:
+            log.info("otkazano, gasim: %s", " ".join(cmd))
+            try:
+                proc.kill()
+            except ProcessLookupError:
+                pass
+            try:
+                await asyncio.shield(proc.wait())
+            except asyncio.CancelledError:
+                pass
+        raise
     if proc.returncode != 0:
         detail = stderr.decode(errors="replace").strip() or stdout.decode(errors="replace").strip()
         raise ActionFailed(f"'{' '.join(cmd)}' nije uspjela (kod {proc.returncode}): {detail or 'bez poruke'}")

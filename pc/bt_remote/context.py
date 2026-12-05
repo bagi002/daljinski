@@ -13,6 +13,8 @@ if TYPE_CHECKING:
 
 # Preko čega je stigao zahtjev koji se trenutno obrađuje: "bluetooth", "wifi" ili "tcp".
 current_transport: ContextVar[str] = ContextVar("current_transport", default="")
+# Koji uređaj je poslao zahtjev (Bluetooth adresa telefona, i kad zahtjev stiže preko Wi-Fi-ja).
+current_device: ContextVar[str] = ContextVar("current_device", default="")
 
 
 class Context:
@@ -23,10 +25,16 @@ class Context:
         self.services: dict[str, Any] = {}
         self._emit: Callable[[str, dict[str, Any]], None] | None = None
         self._client_count: Callable[[], int] = lambda: 0
+        # Pozivaju se sa imenom uređaja kad ostane bez ijedne veze.
+        self.device_gone_listeners: list[Callable[[str], None]] = []
 
     def bind_hub(self, emit: Callable[[str, dict[str, Any]], None], client_count: Callable[[], int]) -> None:
         self._emit = emit
         self._client_count = client_count
+
+    def device_gone(self, device: str) -> None:
+        for listener in list(self.device_gone_listeners):
+            listener(device)
 
     def emit(self, name: str, data: dict[str, Any] | None = None) -> None:
         """Šalje događaj svim spojenim klijentima. Ne čeka slanje."""

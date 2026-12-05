@@ -46,7 +46,9 @@ class MutterInput:
             path = await rd.call_create_session()
             s_intro = await self._bus.introspect(BUS_NAME, path)
             session = self._bus.get_proxy_object(BUS_NAME, path, s_intro).get_interface(SESSION_IFACE)
-            session.on_closed(self._on_closed)
+            # Signal vezan baš za ovu sesiju: zakašnjeli Closed stare sesije ne smije
+            # poništiti novu.
+            session.on_closed(lambda: self._on_closed(session))
             await session.call_start()
         except Exception as e:
             log.warning("ne mogu otvoriti RemoteDesktop sesiju: %s", e)
@@ -54,8 +56,8 @@ class MutterInput:
         log.info("otvorena sesija za miš i tastaturu (%s)", path)
         return session
 
-    def _on_closed(self) -> None:
-        if self._session is not None:
+    def _on_closed(self, session: Any) -> None:
+        if self._session is session:
             log.info("GNOME je zatvorio sesiju za miš i tastaturu")
             self._session = None
 
@@ -79,7 +81,8 @@ class MutterInput:
                 if attempt == 2:
                     raise NotReady(f"miš/tastatura: {e}") from None
                 log.info("sesija za miš i tastaturu ne radi (%s), otvaram novu", e)
-                self._session = None
+                if self._session is session:  # možda ju je paralelni poziv već zamijenio
+                    self._session = None
 
     async def _idle_watch(self) -> None:
         while self._session is not None:

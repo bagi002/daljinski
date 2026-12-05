@@ -67,6 +67,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.btremote.connection.Remote
 import com.btremote.features.RemoteFeature
+import com.btremote.protocol.RemoteException
 import com.btremote.protocol.jsonArgs
 import com.btremote.protocol.string
 import com.btremote.ui.components.FeatureScaffold
@@ -120,8 +121,22 @@ object YoutubeFeature : RemoteFeature {
             loadingId = link.id
             scope.launch {
                 runner.runNow {
-                    YoutubeStore.updatePlayer(remote.call("youtube.play", jsonArgs("id" to link.id), SLOW_MS))
-                    link.startS?.let { YoutubeStore.updatePlayer(remote.call("youtube.seek_to", jsonArgs("position_s" to it))) }
+                    val start = link.startS
+                    if (start == null) {
+                        YoutubeStore.updatePlayer(remote.call("youtube.play", jsonArgs("id" to link.id), SLOW_MS))
+                    } else {
+                        try {
+                            // Početak ide uz play, pa ga YouTube primijeni i poslije reklame.
+                            YoutubeStore.updatePlayer(
+                                remote.call("youtube.play", jsonArgs("id" to link.id, "start_s" to start), SLOW_MS),
+                            )
+                        } catch (e: RemoteException) {
+                            if (e.code != "bad_args") throw e
+                            // stariji PC servis bez start_s
+                            YoutubeStore.updatePlayer(remote.call("youtube.play", jsonArgs("id" to link.id), SLOW_MS))
+                            YoutubeStore.updatePlayer(remote.call("youtube.seek_to", jsonArgs("position_s" to start)))
+                        }
+                    }
                 }
                 loadingId = null
             }

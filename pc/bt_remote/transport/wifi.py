@@ -2,19 +2,26 @@
 
 Sigurnost:
 - veza je šifrovana (TLS, sertifikat koji računar sam napravi);
-- telefon provjerava otisak sertifikata, a računaru se dokazuje tajnim ključem;
+- telefon provjerava otisak sertifikata, a računaru se dokazuje ključem;
   oboje dobija SAMO preko uparene Bluetooth veze (akcija system.wifi);
-- primaju se samo veze sa adresa iz lokalne mreže.
+- svaki telefon ima svoj ključ ("<bluetooth adresa>.<HMAC>"). Pri svakoj prijavi se
+  provjerava da je telefon i dalje u allowed_devices i uparen sa računarom, pa
+  uklanjanje sa liste ili rasparivanje odmah ukida i Wi-Fi pristup;
+- primaju se samo veze sa adresa iz lokalne mreže, a ko se ne prijavi za 10 s ili
+  pošalje pogrešan ključ, veza mu se zatvara (server.py).
 """
 
 from __future__ import annotations
 
 import asyncio
+import base64
 import hashlib
+import hmac
 import ipaddress
 import json
 import logging
 import os
+import re
 import secrets
 import socket
 import ssl
@@ -22,9 +29,14 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+from ..config import Config
 from ..server import Hub
 
 log = logging.getLogger(__name__)
+
+# Pseudo-uređaj za lokalni razvojni TCP (tools/cli.py): smije se prijaviti samo sa 127.0.0.1.
+LOCAL_DEVICE = "local"
+_MAC_RE = re.compile(r"^([0-9A-F]{2}:){5}[0-9A-F]{2}$")
 
 # Virtuelni mrežni interfejsi kojima telefon ne može prići.
 _SKIP_IFACES = ("docker", "br-", "veth", "virbr", "lxc", "tailscale", "wg", "tun", "zt")
@@ -41,7 +53,7 @@ def is_local_peer(host: str) -> bool:
         ip = ipaddress.ip_address(host)
     except ValueError:
         return False
-    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:  # ::ffff:192.168.x.x
         ip = ip.ipv4_mapped
     return ip.is_private or ip.is_link_local or ip.is_loopback
 
@@ -72,8 +84,20 @@ class WifiCredentials:
             os.chmod(self.token_file, 0o600)
 
     @property
-    def token(self) -> str:
-        return self.token_file.read_text().strip()
+    def master_key(self) -> bytes:
+        """Tajna računara iz koje se izvode ključevi telefona (nikad se ne šalje)."""
+        return self.token_file.read_text().strip().encode()
+
+    def token_for(self, device: str) -> str:
+        sig = hmac.new(self.master_key, device.encode(), hashlib.sha256).digest()
+        return f"{device}.{base64.urlsafe_b64encode(sig).decode().rstrip('=')}"
+
+    def device_for(self, token: str) -> str | None:
+        """Uređaj kojem ključ pripada, ili None kad ključ nije ispravan."""
+        device, _, _ = token.rpartition(".")
+        if not device or not (device == LOCAL_DEVICE or _MAC_RE.match(device)):
+            return None
+        return device if hmac.compare_digest(token.encode(), self.token_for(device).encode()) else None
 
     def cert_sha256(self) -> str:
         der = ssl.PEM_cert_to_DER_cert(self.cert.read_text())
@@ -117,20 +141,56 @@ def local_ipv4_addresses() -> list[str]:
     return list(dict.fromkeys(found))
 
 
+async def bluez_is_paired(address: str) -> bool:
+    """Da li je uređaj (još) uparen sa računarom, po BlueZ-u. Greška = ne (ne puštamo)."""
+    from dbus_fast import BusType, Message, MessageType
+    from dbus_fast.aio import MessageBus
+
+    bus = None
+    try:
+        bus = await MessageBus(bus_type=BusType.SYSTEM).connect()
+        reply = await bus.call(Message(
+            destination="org.bluez", path="/", interface="org.freedesktop.DBus.ObjectManager",
+            member="GetManagedObjects",
+        ))
+        if reply.message_type == MessageType.ERROR:
+            log.warning("BlueZ ne odgovara (%s), Wi-Fi prijava odbijena", reply.error_name)
+            return False
+        for ifaces in reply.body[0].values():
+            dev = ifaces.get("org.bluez.Device1")
+            if dev and str(dev["Address"].value).upper() == address.upper():
+                return bool(dev["Paired"].value)
+        return False
+    except Exception as e:
+        log.warning("ne mogu provjeriti uparenost %s: %s", address, e)
+        return False
+    finally:
+        if bus is not None:
+            bus.disconnect()
+
+
 class WifiTransport:
-    def __init__(self, hub: Hub, port: int, credentials: WifiCredentials | None = None, host: str = "0.0.0.0"):
+    def __init__(
+        self,
+        hub: Hub,
+        port: int,
+        config: Config | None = None,
+        credentials: WifiCredentials | None = None,
+        host: str = "0.0.0.0",
+        is_paired=bluez_is_paired,
+    ):
         self.hub = hub
         self.port = port
         self.host = host
+        self.config = config or Config()
         self.credentials = credentials or WifiCredentials()
+        self.is_paired = is_paired
         self._server: asyncio.Server | None = None
-        self._token = ""
 
     async def start(self) -> None:
         # Greška ovdje ne smije srušiti servis: Bluetooth radi i bez Wi-Fi-ja.
         try:
             self.credentials.ensure()
-            self._token = self.credentials.token
             self._server = await asyncio.start_server(
                 self._on_client, self.host, self.port, ssl=self.credentials.ssl_context(), ssl_handshake_timeout=10,
             )
@@ -141,17 +201,33 @@ class WifiTransport:
         self.port = self._server.sockets[0].getsockname()[1]
         log.info("Wi-Fi (TLS) sluša na portu %d, adrese: %s", self.port, ", ".join(local_ipv4_addresses()) or "nema")
 
-    def info(self) -> dict[str, Any]:
-        """Sve što telefon treba za Wi-Fi vezu (šalje se samo preko Bluetooth-a)."""
+    def info(self, device: str) -> dict[str, Any]:
+        """Sve što telefon `device` treba za Wi-Fi vezu (šalje se samo preko Bluetooth-a)."""
         if self._server is None:
             return {"enabled": False}
         return {
             "enabled": True,
             "port": self.port,
             "addresses": local_ipv4_addresses(),
-            "token": self._token,
+            "token": self.credentials.token_for(device),
             "cert_sha256": self.credentials.cert_sha256(),
         }
+
+    async def authenticate(self, token: str, peer: str) -> str | None:
+        """Ključ -> telefon, samo ako je i dalje dozvoljen i uparen."""
+        device = self.credentials.device_for(token)
+        if device is None:
+            return None
+        if device == LOCAL_DEVICE:
+            host = peer.removeprefix("wifi:")
+            return device if host and ipaddress.ip_address(host).is_loopback else None
+        if not self.config.is_device_allowed(device):
+            log.warning("Wi-Fi ključ telefona %s je opozvan: nije u allowed_devices", device)
+            return None
+        if not await self.is_paired(device):
+            log.warning("Wi-Fi ključ telefona %s je opozvan: telefon više nije uparen", device)
+            return None
+        return device
 
     async def _on_client(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         addr = writer.get_extra_info("peername")
@@ -161,7 +237,7 @@ class WifiTransport:
             writer.close()
             return
         peer = f"wifi:{host}"
-        await self.hub.run_session(self.hub.create_session(reader, writer, peer, "wifi", auth_token=self._token))
+        await self.hub.run_session(self.hub.create_session(reader, writer, peer, "wifi", authenticator=self.authenticate))
 
     async def stop(self) -> None:
         if self._server is not None:

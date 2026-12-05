@@ -264,3 +264,24 @@ async def test_set_quality_validates(module):
     assert await mod.set_quality(quality="hd1080") == data
     assert yt.SET_QUALITY_JS % '"hd1080"' in chrome.scripts
     assert await mod.set_quality(quality="auto") == data
+
+
+async def test_play_puts_start_time_in_url(module):
+    mod, chrome = module(dict(VIDEO))
+    urls = []
+
+    async def show(url):
+        urls.append(url)
+
+    async def nothing(*args):
+        return None
+
+    mod._show_youtube = show
+    mod._wait_for_video = nothing
+    mod._set_player_fullscreen = nothing
+    await mod.play(id="edlJaN2Xwhg", start_s=90)
+    await mod.play(id="edlJaN2Xwhg")
+    assert urls[0].endswith("/watch?v=edlJaN2Xwhg&t=90s")
+    assert urls[1].endswith("/watch?v=edlJaN2Xwhg")
+    with pytest.raises(BadArgs):
+        await mod.play(id="edlJaN2Xwhg", start_s=-5)

@@ -49,7 +49,7 @@ def main(argv: list[str] | None = None) -> int:
     if config.wifi_enabled and not args.no_wifi:
         from .transport.wifi import WifiTransport
 
-        wifi = WifiTransport(app.hub, config.wifi_port)
+        wifi = WifiTransport(app.hub, config.wifi_port, config)
         app.transports.append(wifi)
         app.ctx.services["wifi"] = wifi
     if args.dev_tcp or config.dev_tcp_enabled:

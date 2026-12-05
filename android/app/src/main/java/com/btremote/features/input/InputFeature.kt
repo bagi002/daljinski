@@ -79,6 +79,8 @@ object InputFeature : RemoteFeature {
 
     private const val SCROLL_STEP_PX = 70f
     private const val TAP_MAX_MS = 250L
+    private const val MAX_REPEAT = 200
+    private const val TEXT_CHUNK = 150
 
     private val SHORTCUTS = listOf(
         "Ctrl+C" to "ctrl+c", "Ctrl+V" to "ctrl+v", "Ctrl+Z" to "ctrl+z", "Ctrl+A" to "ctrl+a",
@@ -102,34 +104,44 @@ object InputFeature : RemoteFeature {
             }
         }
         val motion = remember(remote) { MotionSender(remote, showError) }
-        // Tipke i tekst idu redom, jedno za drugim.
-        val keyQueue = remember(remote) { Channel<suspend () -> Unit>(Channel.UNLIMITED) }
+        var field by remember { mutableStateOf("") }
+        var sent by remember { mutableStateOf("") }
+        // Tipke i tekst idu redom, jedno za drugim. Kad nešto ne uspije, računar možda nije
+        // dobio sve: polje se prazni, a poslovi iz reda koji se oslanjaju na staro stanje
+        // se preskaču (generacija), pa sljedeće kucanje ne nastavlja od pogrešnog teksta.
+        val keyQueue = remember(remote) { Channel<Pair<Int, suspend () -> Unit>>(Channel.UNLIMITED) }
+        val generation = remember { intArrayOf(0) }
         LaunchedEffect(motion) { motion.run() }
         LaunchedEffect(keyQueue) {
-            for (job in keyQueue) {
+            for ((gen, job) in keyQueue) {
+                if (gen != generation[0]) continue
                 try {
                     job()
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
+                    generation[0]++
+                    field = ""
+                    sent = ""
                     showError(e)
                 }
             }
         }
-        fun enqueue(job: suspend () -> Unit) { keyQueue.trySend(job) }
+        fun enqueue(job: suspend () -> Unit) { keyQueue.trySend(generation[0] to job) }
         fun key(k: String, repeat: Int = 1) = enqueue { remote.call("input.key", jsonArgs("key" to k, "repeat" to repeat)) }
 
         var dragging by remember { mutableStateOf(false) }
         var showKeyboard by remember { mutableStateOf(false) }
-        var field by remember { mutableStateOf("") }
-        var sent by remember { mutableStateOf("") }
 
         fun onType(now: String) {
             val diff = typingDiff(sent, now)
             field = now
             sent = now
-            if (diff.backspaces > 0) key("backspace", diff.backspaces.coerceAtMost(200))
-            if (diff.insert.isNotEmpty()) enqueue { remote.call("input.text", jsonArgs("text" to diff.insert)) }
+            chunkCount(diff.backspaces, MAX_REPEAT).forEach { key("backspace", it) }
+            chunkText(diff.insert, TEXT_CHUNK).forEach { part ->
+                // naša slova idu sporije (Ctrl+Shift+U), pa duži rok za duži tekst
+                enqueue { remote.call("input.text", jsonArgs("text" to part), timeoutMs = 8_000L + part.length * 120L) }
+            }
         }
 
         fun click(button: String) {

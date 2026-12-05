@@ -267,16 +267,23 @@ class ConnectionManager(
     /** Preuzme (osvježi) podatke za Wi-Fi preko Bluetooth-a, pa povremeno pokušava Wi-Fi. */
     private suspend fun upgradeToWifi(c: RemoteClient, link: Link, address: String): Link? {
         if ("wifi" !in parseModules(link.hello)["system"].orEmpty()) return null // stariji PC servis
-        try {
-            store.saveWifiInfo(address, WifiInfo.parse(c.call("system.wifi")))
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            // nije presudno: ostajemo na Bluetooth-u
+        suspend fun refresh() {
+            try {
+                store.saveWifiInfo(address, WifiInfo.parse(c.call("system.wifi")))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // nije presudno: ostajemo na Bluetooth-u
+            }
         }
+        refresh()
+        var attempts = 0
         while (true) {
             tryWifi(address)?.let { return it }
             delay(UPGRADE_INTERVAL_MS)
+            // Računar je možda dobio novu IP adresu (ili je ranije nije imao): povremeno
+            // ponovo pitaj za adrese preko Bluetooth-a.
+            if (++attempts % REFRESH_EVERY_ATTEMPTS == 0) refresh()
         }
     }
 
@@ -295,6 +302,8 @@ class ConnectionManager(
         const val HEARTBEAT_MS = 5_000L
         const val HEARTBEAT_TIMEOUT_MS = 4_000L
         const val UPGRADE_INTERVAL_MS = 15_000L
+        /** Svaki 4. neuspjeli pokušaj (~1 min) osvježi adrese preko Bluetooth-a. */
+        const val REFRESH_EVERY_ATTEMPTS = 4
 
         fun parseModules(hello: JsonObject): Map<String, List<String>> =
             hello.objectOrEmpty("modules").mapValues { (_, v) ->

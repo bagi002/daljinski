@@ -33,8 +33,11 @@ def test_load_file(tmp_path):
     assert not cfg.is_device_allowed("11:22:33:44:55:66")
 
 
-def test_empty_allowlist_allows_everyone():
-    assert Config().is_device_allowed("11:22:33:44:55:66")
+def test_empty_allowlist_allows_nobody_unless_explicit():
+    assert not Config().is_device_allowed("11:22:33:44:55:66")
+    assert Config.from_dict({"allow_all_paired": True}).is_device_allowed("11:22:33:44:55:66")
+    with pytest.raises(ConfigError):
+        Config.from_dict({"allow_all_paired": "da"})
 
 
 @pytest.mark.parametrize(

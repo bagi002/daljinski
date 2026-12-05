@@ -89,7 +89,9 @@ Svaka poruka je jedan JSON objekat u UTF-8, završen znakom `\n`. Polje `v` je v
 
 **Wi‑Fi:** isti protokol ide i preko TLS-a na portu 8766 (`transport/wifi.py`). Telefon podatke za vezu dobije
 akcijom `system.wifi` preko Bluetooth-a, provjerava otisak sertifikata (SHA-256), a prva poruka preko Wi‑Fi-ja mora
-biti `system.hello` sa `token`; inače računar odgovori `unauthorized` i zatvori vezu. Telefon prvo pokuša Wi‑Fi, pa
+biti `system.hello` sa `token`; inače računar odgovori `unauthorized` i zatvori vezu (i ako se ne prijavi za 10 s).
+Ključ je po telefonu (`<bluetooth adresa>.<HMAC tajne računara>`) i pri svakoj prijavi se provjerava da je telefon
+i dalje u `allowed_devices` i uparen. Neprijavljena veza ne prima događaje i ne broji se kao klijent. Telefon prvo pokuša Wi‑Fi, pa
 Bluetooth; sa Bluetooth-a svakih 15 s pokuša preći na Wi‑Fi, a na Wi‑Fi-ju svakih 5 s šalje `system.ping`.
 
 **Rukovanje (handshake):** prva poruka telefona poslije spajanja je `system.hello`. PC odgovara listom modula i akcija koje podržava, a telefon prikazuje samo funkcionalnosti koje PC ima:
@@ -132,7 +134,7 @@ Bluetooth; sa Bluetooth-a svakih 15 s pokuša preći na Wi‑Fi, a na Wi‑Fi-ju
 | `browser.back` / `browser.close` | – | `{}` |
 | `youtube.open` | – | `{}` (YouTube preko cijelog ekrana) |
 | `youtube.search` | `query`, `limit` (podrazumijevano 15) | `{"query","corrected_query","results":[{"id","title","channel","duration_s","live","thumbnail"}]}`. PC otvara stranicu sa rezultatima, a lista se čita iz njenih podataka (`ytInitialData`), pa je ista kao na ekranu. `corrected_query` je upit za koji YouTube stvarno prikazuje rezultate. Ako stranica ne da ništa, koristi se yt-dlp (i ispravka "Did you mean" ako je ima) |
-| `youtube.play` | `id` | `{}` (pušta video, player preko cijelog ekrana) |
+| `youtube.play` | `id`, `start_s` (opciono, početak iz linka `?t=`) | `{}` (pušta video, player preko cijelog ekrana; početak ide u URL pa važi i poslije reklame) |
 | `youtube.toggle_pause` | – | stanje |
 | `youtube.seek` | `delta_s` (npr. -10, +10, +30) | stanje |
 | `youtube.seek_to` | `position_s` | stanje |

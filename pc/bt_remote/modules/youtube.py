@@ -404,10 +404,15 @@ class YoutubeModule(Module):
         return None
 
     @action("play")
-    async def play(self, id: str) -> dict:
+    async def play(self, id: str, start_s: int = 0) -> dict:
+        """start_s: početak u sekundama (iz linka ?t=). Ide u URL, pa ga YouTube primijeni
+        i kad prije videa krene reklama."""
         if not VIDEO_ID_RE.match(id):
             raise BadArgs("neispravan id videa")
-        await self._show_youtube(f"{HOME_URL}/watch?v={id}")
+        if not 0 <= start_s <= 7 * 24 * 3600:
+            raise BadArgs("start_s mora biti 0 ili više sekundi")
+        url = f"{HOME_URL}/watch?v={id}" + (f"&t={start_s}s" if start_s else "")
+        await self._show_youtube(url)
         await self._wait_for_video(id)
         await self.chrome.evaluate(PLAY_JS, await_promise=True)
         await self._set_player_fullscreen(True)

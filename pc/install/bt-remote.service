@@ -6,7 +6,8 @@ PartOf=graphical-session.target
 
 [Service]
 Type=simple
-ExecStart=%h/.local/share/bt-remote/venv/bin/bt-remote
+# Putanju do Python okruženja upisuje install.sh (poštuje XDG_DATA_HOME).
+ExecStart=@EXEC@
 Restart=on-failure
 RestartSec=3
 # Python ispisuje logove odmah (bez bafera), da se vide u journalctl.

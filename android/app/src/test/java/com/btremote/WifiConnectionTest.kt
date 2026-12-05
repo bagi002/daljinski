@@ -51,18 +51,29 @@ private class WifiEnv : BluetoothEnv {
     val wifiHosts = mutableListOf<String>()
     /** Kad je true, Wi-Fi veza ne odgovara na ping (telefon izašao iz dometa). */
     var wifiSilent = false
+    /** Adresa koju računar trenutno ima (vraća je system.wifi). */
+    var pcAddress = "192.168.0.100"
+    var wifiInfoCalls = 0
 
     override fun hasPermission() = true
     override fun isEnabled() = true
     override fun deviceName(address: String) = "moj-pc"
     override suspend fun connect(address: String): Transport =
-        FakeTransport { a -> if (a == "system.hello") hello() else if (a == "system.wifi") WIFI_JSON else """{}""" }
-            .also { bt += it }
+        FakeTransport { a ->
+            when (a) {
+                "system.hello" -> hello()
+                "system.wifi" -> {
+                    wifiInfoCalls++
+                    WIFI_JSON.replace("192.168.0.100", pcAddress)
+                }
+                else -> """{}"""
+            }
+        }.also { bt += it }
 
     override fun onWifi() = wifi
     override suspend fun connectWifi(host: String, port: Int, certSha256: String): Transport {
         wifiHosts += host
-        if (!wifiReachable || host != "192.168.0.100") throw IOException("connect timed out")
+        if (!wifiReachable || host != pcAddress) throw IOException("connect timed out")
         assertEquals(FP, certSha256)
         if (rejectsLeft > 0) {
             rejectsLeft--
@@ -159,5 +170,25 @@ class WifiConnectionTest {
         assertFalse(s.wifi)
         assertEquals(1, env.bt.size)
         assertTrue(env.wifiLinks.single().closed)
+    }
+
+    @Test
+    fun newPcAddressIsFetchedAgainOverBluetooth() = runTest {
+        val env = WifiEnv().apply { wifiReachable = false }
+        val store = WifiStore()
+        val m = ConnectionManager(env, store, backgroundScope, "0.5.0")
+        m.start()
+        runCurrent()
+        assertFalse((m.state.value as ConnectionState.Connected).wifi)
+        assertEquals(1, env.wifiInfoCalls)
+
+        // ruter je računaru dao novu adresu, i Wi-Fi je sad dostupan
+        env.pcAddress = "192.168.0.142"
+        env.wifiReachable = true
+        advanceTimeBy(ConnectionManager.UPGRADE_INTERVAL_MS * ConnectionManager.REFRESH_EVERY_ATTEMPTS + 1)
+        runCurrent()
+        assertEquals(2, env.wifiInfoCalls)
+        assertEquals(listOf("192.168.0.142", "10.0.0.5"), store.info?.addresses)
+        assertTrue((m.state.value as ConnectionState.Connected).wifi)
     }
 }

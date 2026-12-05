@@ -77,16 +77,16 @@ systemctl --user status bt-remote
 journalctl --user -u bt-remote -n 30
 ```
 
-Ako u logu piše `odbijena veza ... nije u allowed_devices`, telefon nije na listi dozvoljenih. Upari ga ponovo (vidi iznad) ili u
-`~/.config/bt-remote/config.toml` stavi `allowed_devices = []` (tada smije svaki upareni telefon).
+Ako u logu piše `odbijena veza ... nije u allowed_devices`, telefon nije na listi dozvoljenih. Upari ga ponovo (vidi iznad)
+ili dodaj njegovu adresu u `allowed_devices` u `~/.config/bt-remote/config.toml` (adrese vidiš sa `bluetoothctl devices Paired`),
+pa `systemctl --user restart bt-remote`.
 </details>
 
 <details>
 <summary><b>Telefon je već bio uparen sa računarom od ranije</b></summary>
 
-Onda ne moraš ništa da uparuješ: kad te skripta pita „Upariti telefon sada?“, odgovori `n`. Lista dozvoljenih telefona
-ostaje prazna, a tada smije svaki telefon koji je uparen sa računarom. Ako želiš da smije samo tvoj, na telefonu
-„zaboravi“ računar i upari ga ponovo komandom `~/.local/share/bt-remote/venv/bin/bt-remote-pair --add-to-config`.
+Onda ne moraš ponovo da uparuješ: kad te skripta pita „Upariti telefon sada?“, odgovori `n`. Skripta pokaže već
+uparene uređaje i pita koji telefon smije da upravlja računarom; upiši njegov broj.
 </details>
 
 <details>
@@ -163,9 +163,12 @@ i dalje rade normalno. Ako ipak želiš staro ponašanje, obriši
 ## 🔒 Sigurnost
 
 - Komande primaju samo **upareni** telefoni sa liste `allowed_devices` (uparivanje upiše tvoj telefon tamo automatski).
+  Prazna lista ne pušta nikoga; da smije svaki upareni uređaj, mora se izričito uključiti `allow_all_paired = true`.
 - **Wi‑Fi veza** (port 8766) je šifrovana (TLS). Telefon prvo mora biti uparen i spojen preko Bluetooth-a: tek tada
-  dobije tajni ključ i otisak sertifikata računara. Bez ključa računar odbija vezu, a prima samo adrese iz lokalne mreže.
-  Novi ključ: obriši `~/.local/share/bt-remote/wifi/` i restartuj servis (telefon ga preuzme sam preko Bluetooth-a).
+  dobije svoj ključ i otisak sertifikata računara. Bez ključa računar odbija vezu (i zatvara je ako se ne prijavi za 10 s),
+  a prima samo adrese iz lokalne mreže. Ključ važi samo dok je telefon na listi `allowed_devices` i uparen: kad ga
+  skloniš sa liste ili rasparis, gubi i Wi‑Fi pristup. Svi novi ključevi: obriši `~/.local/share/bt-remote/wifi/` i
+  restartuj servis (telefoni ih preuzmu sami preko Bluetooth-a).
   Wi‑Fi se može isključiti u `~/.config/bt-remote/config.toml` (`[wifi] enabled = false`).
 - Servis radi kao tvoj korisnik, bez `sudo`.
 - Chrome se pokreće sa posebnim profilom, pa tvoj obični Chrome ostaje netaknut.

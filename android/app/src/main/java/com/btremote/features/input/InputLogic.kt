@@ -26,6 +26,23 @@ fun typingDiff(sent: String, now: String): TypingDiff {
     return TypingDiff(sent.codePointCount(common, sent.length), now.substring(common))
 }
 
+/** Dijeli tekst na dijelove od najviše [max] znakova, bez cijepanja emoji-ja (surogatnih parova). */
+fun chunkText(text: String, max: Int): List<String> {
+    val out = mutableListOf<String>()
+    var start = 0
+    while (start < text.length) {
+        var end = minOf(start + max, text.length)
+        if (end < text.length && Character.isLowSurrogate(text[end]) && end - 1 > start) end--
+        out += text.substring(start, end)
+        start = end
+    }
+    return out
+}
+
+/** Broj Backspace-ova u dijelovima od najviše [max] (PC prima repeat do 200). */
+fun chunkCount(count: Int, max: Int): List<Int> =
+    if (count <= 0) emptyList() else List((count + max - 1) / max) { i -> minOf(max, count - i * max) }
+
 /** Pokret prsta na touchpad-u -> pomak kursora na računaru (sa ubrzanjem za brze pokrete). */
 fun pointerDelta(dx: Float, dy: Float, sensitivity: Float = 1f): Pair<Float, Float> {
     val speed = abs(dx) + abs(dy)

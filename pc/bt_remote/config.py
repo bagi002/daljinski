@@ -24,6 +24,9 @@ class ConfigError(Exception):
 @dataclass
 class Config:
     allowed_devices: list[str] = field(default_factory=list)
+    # Svaki upareni uređaj smije upravljati (samo kad se ovo izričito uključi). Prazna
+    # lista allowed_devices sama po sebi NE otvara pristup svima.
+    allow_all_paired: bool = False
     disabled_modules: list[str] = field(default_factory=list)
     log_level: str = "INFO"
     bluetooth_channel: int = 22
@@ -42,7 +45,7 @@ class Config:
         return value if isinstance(value, dict) else {}
 
     def is_device_allowed(self, address: str) -> bool:
-        return not self.allowed_devices or address.upper() in self.allowed_devices
+        return self.allow_all_paired or address.upper() in self.allowed_devices
 
     @classmethod
     def load(cls, path: Path | None = None) -> "Config":
@@ -70,6 +73,11 @@ class Config:
         for d in cfg.allowed_devices:
             if not _MAC_RE.match(d):
                 raise ConfigError(f"neispravna Bluetooth adresa u allowed_devices: {d!r}")
+
+        allow_all = raw.get("allow_all_paired", cfg.allow_all_paired)
+        if not isinstance(allow_all, bool):
+            raise ConfigError("allow_all_paired mora biti true ili false")
+        cfg.allow_all_paired = allow_all
 
         disabled = raw.get("disabled_modules", [])
         if not isinstance(disabled, list) or not all(isinstance(m, str) for m in disabled):

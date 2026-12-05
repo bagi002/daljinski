@@ -12,7 +12,9 @@ obzira na raspored tastature.
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Iterable
 
+from ..context import current_device
 from ..errors import BadArgs
 from ..module import Module, action
 from ..services.remote_input import MutterInput
@@ -84,9 +86,54 @@ class InputModule(Module):
         super().__init__(ctx)
         self.backend = backend or MutterInput()
         self._keys = asyncio.Lock()  # tipke iz više zahtjeva se ne smiju ispreplitati
+        # Dugmad miša koju telefon drži ("Drži"), po uređaju: puštaju se kad telefon ode.
+        self._held: dict[str, set[int]] = {}
+        self._bg: set[asyncio.Task[None]] = set()
+
+    async def start(self) -> None:
+        self.ctx.device_gone_listeners.append(self._on_device_gone)
 
     async def stop(self) -> None:
+        if self._on_device_gone in self.ctx.device_gone_listeners:
+            self.ctx.device_gone_listeners.remove(self._on_device_gone)
+        for codes in self._held.values():
+            await self._release_buttons(codes)
+        self._held.clear()
         await self.backend.aclose()
+
+    def _on_device_gone(self, device: str) -> None:
+        codes = self._held.pop(device, set())
+        if codes:
+            self.log.info("telefon %s je otišao, puštam držanu dugmad miša", device)
+            task = asyncio.get_running_loop().create_task(self._release_buttons(codes))
+            self._bg.add(task)
+            task.add_done_callback(self._bg.discard)
+
+    async def _release_buttons(self, codes: Iterable[int]) -> None:
+        for code in list(codes):
+            await self._safe_release(self.backend.button, code)
+
+    async def _safe_release(self, fn, code: int) -> None:
+        """Puštanje mora proći i kad je zahtjev upravo otkazan (telefon se odspojio)."""
+        try:
+            await asyncio.shield(fn(code, False))
+        except asyncio.CancelledError:
+            pass  # shield: puštanje se ipak završava u pozadini
+        except Exception as e:
+            self.log.warning("ne mogu pustiti tipku/dugme %#x: %s", code, e)
+
+    async def _hold_and_release(self, press, syms: Iterable[int]) -> None:
+        """Pritisne redom pa pusti obrnutim redom; puštanje se desi i pri grešci ili otkazivanju."""
+        pressed: list[int] = []
+        try:
+            for code in syms:
+                # Bilježi se prije slanja: otkazivanje može stići dok je pritisak na putu
+                # (GNOME ga možda već primio). Puštanje nepritisnute tipke ne smeta.
+                pressed.append(code)
+                await press(code, True)
+        finally:
+            for code in reversed(pressed):
+                await self._safe_release(press, code)
 
     # --- miš ---------------------------------------------------------------------
 
@@ -102,13 +149,19 @@ class InputModule(Module):
     async def click(self, button: str = "left", double: bool = False) -> None:
         code = _button(button)
         for _ in range(2 if double else 1):
-            await self.backend.button(code, True)
-            await self.backend.button(code, False)
+            await self._hold_and_release(self.backend.button, [code])
 
     @action("button")
     async def button(self, button: str, pressed: bool) -> None:
-        """Drži/pušta dugme (za prevlačenje)."""
-        await self.backend.button(_button(button), pressed)
+        """Drži/pušta dugme (za prevlačenje). Držano dugme se pusti kad telefon ode."""
+        code = _button(button)
+        held = self._held.setdefault(current_device.get(), set())
+        if pressed:
+            held.add(code)
+            await self.backend.button(code, True)
+        else:
+            held.discard(code)
+            await self.backend.button(code, False)
 
     @action("scroll", quiet=True)
     async def scroll(self, dy: int = 0, dx: int = 0) -> None:
@@ -130,10 +183,7 @@ class InputModule(Module):
             raise BadArgs(f"repeat mora biti 1-{MAX_REPEAT}")
         async with self._keys:
             for _ in range(repeat):
-                for s in syms:
-                    await self.backend.keysym(s, True)
-                for s in reversed(syms):
-                    await self.backend.keysym(s, False)
+                await self._hold_and_release(self.backend.keysym, syms)
                 if repeat > 1:
                     await asyncio.sleep(CHAR_DELAY_S)
 
@@ -155,15 +205,10 @@ class InputModule(Module):
         return {"typed": len(strokes)}
 
     async def _tap(self, keysym: int) -> None:
-        await self.backend.keysym(keysym, True)
-        await self.backend.keysym(keysym, False)
+        await self._hold_and_release(self.backend.keysym, [keysym])
 
     async def _unicode(self, ch: str) -> None:
-        await self.backend.keysym(_CTRL, True)
-        await self.backend.keysym(_SHIFT, True)
-        await self._tap(ord("u"))
-        await self.backend.keysym(_SHIFT, False)
-        await self.backend.keysym(_CTRL, False)
+        await self._hold_and_release(self.backend.keysym, [_CTRL, _SHIFT, ord("u")])
         await asyncio.sleep(UNICODE_DELAY_S)
         for digit in format(ord(ch), "x"):
             await self._tap(ord(digit))

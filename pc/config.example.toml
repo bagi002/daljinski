@@ -1,10 +1,15 @@
 # bt-remote konfiguracija. Kopiraj u ~/.config/bt-remote/config.toml
 # Sve vrijednosti su opcionalne; ovdje su prikazane podrazumijevane.
 
-# Bluetooth adrese telefona koji se smiju spojiti. Prazna lista = svaki upareni uređaj.
+# Bluetooth adrese telefona koji smiju upravljati računarom (preko Bluetooth-a i Wi-Fi-ja).
+# Uparivanje sa "bt-remote-pair --add-to-config" upiše telefon ovdje samo.
 # Adresu telefona vidiš sa: bluetoothctl devices Paired
 allowed_devices = []
 # allowed_devices = ["AA:BB:CC:DD:EE:FF"]
+
+# true = smije SVAKI uređaj uparen sa računarom, bez obzira na allowed_devices.
+# Prazna lista sama ne pušta nikoga.
+allow_all_paired = false
 
 # Moduli koje ne želiš (npr. ["power"]). Modul "system" se ne može isključiti.
 disabled_modules = []

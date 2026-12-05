@@ -185,7 +185,7 @@ class BluetoothTransport:
             log.error("[%s] ne mogu otvoriti Bluetooth socket: %s", address, e)
             sock.close()
             return
-        session = self.hub.create_session(reader, writer, address, "bluetooth")
+        session = self.hub.create_session(reader, writer, address, "bluetooth", device=address)
         self._sessions[device] = session
         try:
             await self.hub.run_session(session)

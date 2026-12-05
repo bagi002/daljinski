@@ -30,6 +30,7 @@ class App:
         self.dispatcher = Dispatcher(self.registry, config.action_timeout_s)
         self.hub = Hub(self.dispatcher)
         self.ctx.bind_hub(self.hub.broadcast, self.hub.client_count)
+        self.hub.on_device_gone = self.ctx.device_gone
         self.transports: list[Transport] = []
 
     async def start(self) -> None:

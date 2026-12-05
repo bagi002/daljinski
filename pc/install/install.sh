@@ -2,6 +2,7 @@
 # Instalira ili ažurira bt-remote kao korisnički systemd servis.
 # Može se pokretati više puta: postojeći config se ne dira.
 set -euo pipefail
+shopt -u patsub_replacement 2>/dev/null || true  # bash 5.2: "&" u ${x//a/b} bez posebnog značenja
 
 SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/bt-remote"
@@ -45,6 +46,14 @@ say "Konfiguracija: $CONFIG_DIR/config.toml"
 mkdir -p "$CONFIG_DIR"
 if [ -f "$CONFIG_DIR/config.toml" ]; then
     echo "    postoji, ne mijenjam je"
+    # Ranije je prazna lista allowed_devices puštala svaki upareni uređaj. Sada to radi
+    # samo izričito allow_all_paired = true; postojećim instalacijama zadržavamo staro ponašanje.
+    if grep -qE '^[[:space:]]*allowed_devices[[:space:]]*=[[:space:]]*\[[[:space:]]*\]' "$CONFIG_DIR/config.toml" \
+        && ! grep -qE '^[[:space:]]*allow_all_paired' "$CONFIG_DIR/config.toml"; then
+        sed -i -E '0,/^[[:space:]]*allowed_devices[[:space:]]*=[[:space:]]*\[[[:space:]]*\]/s//&\nallow_all_paired = true  # dodao install.sh: zadržava staro ponašanje (smije svaki upareni uređaj)/' \
+            "$CONFIG_DIR/config.toml"
+        echo "    dodano allow_all_paired = true (prazna lista je ranije puštala svaki upareni uređaj)"
+    fi
 else
     cp "$SRC_DIR/config.example.toml" "$CONFIG_DIR/config.toml"
     echo "    napravljena iz config.example.toml"
@@ -65,7 +74,13 @@ fi
 
 say "Systemd servis: $UNIT_DIR/$UNIT"
 mkdir -p "$UNIT_DIR"
-sed "s|@SRC_DIR@|$SRC_DIR|g" "$SRC_DIR/install/$UNIT" > "$UNIT_DIR/$UNIT"
+# ExecStart iz iste putanje kao venv, citirano po systemd pravilima (razmaci, ", \ i %).
+EXEC="$VENV/bin/bt-remote"
+EXEC="${EXEC//\\/\\\\}"
+EXEC="${EXEC//\"/\\\"}"
+EXEC="${EXEC//%/%%}"
+UNIT_TEXT="$(cat "$SRC_DIR/install/$UNIT")"
+printf '%s\n' "${UNIT_TEXT//@EXEC@/\"$EXEC\"}" > "$UNIT_DIR/$UNIT"
 # Privremeni razvojni servis (systemd-run) ne smije raditi uporedo sa pravim.
 systemctl --user stop bt-remote-dev.service 2>/dev/null || true
 systemctl --user daemon-reload
@@ -86,7 +101,21 @@ if [ -t 0 ] && ! grep -qE '^allowed_devices *= *\[ *"' "$CONFIG_DIR/config.toml"
     echo
     read -r -p "Upariti telefon sada? [D/n] " answer
     case "${answer:-d}" in
-        [nN]*) ;;
+        [nN]*)
+            # Telefon je možda već uparen od ranije: ponudi da se izabere sa liste.
+            mapfile -t PAIRED < <(bluetoothctl devices Paired 2>/dev/null | sed -n 's/^Device \([0-9A-F:]\{17\}\) \(.*\)$/\1 \2/p')
+            if [ "${#PAIRED[@]}" -gt 0 ]; then
+                echo "Već upareni uređaji:"
+                for i in "${!PAIRED[@]}"; do echo "  $((i + 1)). ${PAIRED[$i]}"; done
+                read -r -p "Broj telefona koji smije upravljati računarom (Enter = preskoči): " pick
+                if [[ "$pick" =~ ^[0-9]+$ ]] && [ "$pick" -ge 1 ] && [ "$pick" -le "${#PAIRED[@]}" ]; then
+                    addr="${PAIRED[$((pick - 1))]%% *}"
+                    "$VENV/bin/python" -c 'import sys; from bt_remote.pair import add_to_config; add_to_config(sys.argv[1])' "$addr"
+                    systemctl --user restart "$UNIT"
+                    say "Dozvoljen telefon $addr"
+                fi
+            fi
+            ;;
         *)
             echo "Na telefonu otvori Podešavanja -> Bluetooth -> upari novi uređaj i izaberi '$(hostname)'."
             echo "Potvrdi kod na telefonu (računar prihvata sam). Imaš 3 minute."

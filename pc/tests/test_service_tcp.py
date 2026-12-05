@@ -183,3 +183,38 @@ async def test_new_module_file_appears_in_hello(tmp_path, monkeypatch):
         c.close()
     finally:
         await app.stop()
+
+
+async def test_requests_in_flight_per_connection_are_capped(monkeypatch):
+    """Klijent koji zasipa zahtjevima: obrađuje se najviše MAX_IN_FLIGHT u isto vrijeme."""
+    from bt_remote import server as server_mod
+
+    monkeypatch.setattr(server_mod, "MAX_IN_FLIGHT", 2)
+    running = {"now": 0, "max": 0}
+
+    class Busy(Module):
+        name = "busy"
+
+        @action("work")
+        async def work(self) -> dict:
+            running["now"] += 1
+            running["max"] = max(running["max"], running["now"])
+            await asyncio.sleep(0.05)
+            running["now"] -= 1
+            return {}
+
+    app = App(Config())
+    app.registry.add(Busy(app.ctx))
+    tcp = TcpTransport(app.hub, port=0)
+    app.transports.append(tcp)
+    await app.start()
+    try:
+        c = await Conn.open(tcp.port)
+        for i in range(6):
+            await c.send("busy.work", id=i + 1)
+        replies = [await c.recv() for _ in range(6)]
+        assert all(r["ok"] for r in replies)
+        assert running["max"] == 2
+        c.close()
+    finally:
+        await app.stop()

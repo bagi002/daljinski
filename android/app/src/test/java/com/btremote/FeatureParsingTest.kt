@@ -1,6 +1,8 @@
 package com.btremote
 
 import com.btremote.features.input.TypingDiff
+import com.btremote.features.input.chunkCount
+import com.btremote.features.input.chunkText
 import com.btremote.features.input.pointerDelta
 import com.btremote.features.input.typingDiff
 import com.btremote.features.power.PowerTimer
@@ -87,6 +89,16 @@ class FeatureParsingTest {
         // emoji (dva Java znaka) se briše jednim Backspace-om
         assertEquals(TypingDiff(1, ""), typingDiff("a\uD83D\uDE00", "a"))
         assertEquals(TypingDiff(1, "\uD83D\uDE01"), typingDiff("\uD83D\uDE00", "\uD83D\uDE01"))
+    }
+
+    @Test
+    fun longTypingIsSplitIntoChunks() {
+        assertEquals(listOf(200, 200, 50), chunkCount(450, 200))
+        assertEquals(emptyList<Int>(), chunkCount(0, 200))
+        assertEquals(listOf("abc", "de"), chunkText("abcde", 3))
+        // emoji se ne cijepa između dva dijela
+        assertEquals(listOf("a", "\uD83D\uDE00", "b"), chunkText("a\uD83D\uDE00b", 2))
+        assertEquals("č".repeat(450), chunkText("č".repeat(450), 150).joinToString(""))
     }
 
     @Test

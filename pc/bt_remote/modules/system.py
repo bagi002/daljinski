@@ -3,7 +3,7 @@
 import socket
 
 from .. import PROTOCOL_VERSION, __version__
-from ..context import current_transport
+from ..context import current_device, current_transport
 from ..errors import RemoteError
 from ..module import Module, action
 
@@ -36,9 +36,14 @@ class SystemModule(Module):
         Šalju se samo preko Bluetooth-a (uparen i dozvoljen telefon) ili lokalnog
         razvojnog TCP-a, nikad preko same Wi-Fi veze.
         """
-        if current_transport.get() not in ("bluetooth", "tcp"):
+        transport = current_transport.get()
+        if transport not in ("bluetooth", "tcp"):
             raise RemoteError("podaci za Wi-Fi se daju samo preko Bluetooth-a", "unauthorized")
         wifi = self.ctx.services.get("wifi")
         if wifi is None:
             return {"enabled": False}
-        return wifi.info()
+        # Ključ je vezan za telefon (njegovu Bluetooth adresu); lokalni razvojni TCP dobija
+        # ključ koji važi samo sa 127.0.0.1.
+        from ..transport.wifi import LOCAL_DEVICE
+
+        return wifi.info(current_device.get() if transport == "bluetooth" else LOCAL_DEVICE)

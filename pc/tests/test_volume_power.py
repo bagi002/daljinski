@@ -213,3 +213,23 @@ async def test_run_helper_errors():
         await run(["false"])
     with pytest.raises(ActionFailed, match="nije završila"):
         await run(["sleep", "5"], timeout=0.1)
+
+
+async def test_power_two_simultaneous_timers_cannot_both_start(monkeypatch):
+    """Dva zahtjeva u isto vrijeme dok logind sporo odgovara: drugi mora biti odbijen."""
+    mod, fake, _ = make_power(monkeypatch)
+
+    async def slow(cmd, timeout=10.0):
+        if cmd[0] == "busctl":
+            await asyncio.sleep(0.05)
+        return await fake(cmd, timeout)
+
+    monkeypatch.setattr(power_mod, "run", slow)
+    results = await asyncio.gather(mod.shutdown(delay_s=600), mod.shutdown(delay_s=900), return_exceptions=True)
+    assert sum(isinstance(r, dict) for r in results) == 1
+    assert sum(isinstance(r, NotReady) for r in results) == 1
+    task = mod._pending
+    await mod.cancel()
+    await asyncio.sleep(0)
+    assert task.done()
+    assert (await mod.status())["pending"] is None
