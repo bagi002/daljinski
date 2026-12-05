@@ -112,8 +112,24 @@ object YoutubeFeature : RemoteFeature {
             remote.events.collect { if (it.name == "youtube.state") YoutubeStore.updatePlayer(it.data) }
         }
 
+        // Nalijepljen YouTube link: pusti taj video odmah (i premotaj na ?t= ako ga ima).
+        fun playLink(link: YtLink) {
+            if (loadingId != null) return
+            keyboard?.hide()
+            YoutubeStore.query.value = ""
+            loadingId = link.id
+            scope.launch {
+                runner.runNow {
+                    YoutubeStore.updatePlayer(remote.call("youtube.play", jsonArgs("id" to link.id), SLOW_MS))
+                    link.startS?.let { YoutubeStore.updatePlayer(remote.call("youtube.seek_to", jsonArgs("position_s" to it))) }
+                }
+                loadingId = null
+            }
+        }
+
         fun search() {
             val q = query.trim()
+            parseYoutubeLink(q)?.let { playLink(it); return }
             if (q.isEmpty() || searching) return
             keyboard?.hide()
             searching = true
@@ -157,14 +173,18 @@ object YoutubeFeature : RemoteFeature {
             Column(Modifier.fillMaxSize().padding(padding)) {
                 OutlinedTextField(
                     value = query,
-                    onValueChange = { YoutubeStore.query.value = it },
+                    onValueChange = { new ->
+                        val link = parseYoutubeLink(new)
+                        // Link koji je upravo nalijepljen (ne onaj koji se kuca slovo po slovo).
+                        if (link != null && new.length - query.length > 1) playLink(link) else YoutubeStore.query.value = new
+                    },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                    placeholder = { Text("Pretraži YouTube") },
+                    placeholder = { Text("Pretraži YouTube ili nalijepi link") },
                     singleLine = true,
                     leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                     trailingIcon = {
                         when {
-                            searching -> CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+                            searching || loadingId != null -> CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
                             query.isNotEmpty() -> IconButton(onClick = { YoutubeStore.query.value = "" }) {
                                 Icon(Icons.Filled.Close, contentDescription = "Obriši")
                             }

@@ -88,3 +88,39 @@ object YoutubeStore {
         player.value = parsePlayer(data)
     }
 }
+
+/** YouTube link nalijepljen u pretragu: id videa i (opciono) početak u sekundama (?t=1m30s). */
+data class YtLink(val id: String, val startS: Int? = null)
+
+private val URL_RE = Regex("""(?:https?://)?(?:[\w-]+\.)*(?:youtube\.com|youtu\.be|youtube-nocookie\.com)/\S+""", RegexOption.IGNORE_CASE)
+private val ID_RE = Regex("^[A-Za-z0-9_-]{11}$")
+private val TIME_RE = Regex("""^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$""")
+
+/** Prepoznaje YouTube link (i unutar teksta, npr. "Pogledaj ovo: https://youtu.be/…"). Inače null. */
+fun parseYoutubeLink(text: String): YtLink? {
+    val raw = URL_RE.find(text.trim())?.value ?: return null
+    val uri = runCatching { java.net.URI(if ("://" in raw) raw else "https://$raw") }.getOrNull() ?: return null
+    val host = uri.host?.lowercase() ?: return null
+    val segments = uri.rawPath.orEmpty().split('/').filter { it.isNotEmpty() }
+    val params = uri.rawQuery.orEmpty().split('&').mapNotNull {
+        val i = it.indexOf('=')
+        if (i > 0) it.substring(0, i) to java.net.URLDecoder.decode(it.substring(i + 1), "UTF-8") else null
+    }.toMap()
+    val id = when {
+        host == "youtu.be" || host.endsWith(".youtu.be") -> segments.firstOrNull()
+        segments.firstOrNull() == "watch" -> params["v"]
+        segments.size >= 2 && segments[0] in setOf("shorts", "live", "embed", "v", "e") -> segments[1]
+        else -> params["v"]
+    } ?: return null
+    if (!ID_RE.matches(id)) return null
+    return YtLink(id, (params["t"] ?: params["start"])?.let(::parseStart))
+}
+
+/** "90", "90s", "1m30s", "1h2m3s" -> sekunde (null ako nije ispravno ili je 0). */
+private fun parseStart(t: String): Int? {
+    val m = TIME_RE.matchEntire(t.lowercase()) ?: return null
+    val (h, min, s) = m.destructured
+    if (h.isEmpty() && min.isEmpty() && s.isEmpty()) return null
+    val total = (h.toIntOrNull() ?: 0) * 3600 + (min.toIntOrNull() ?: 0) * 60 + (s.toIntOrNull() ?: 0)
+    return total.takeIf { it > 0 }
+}

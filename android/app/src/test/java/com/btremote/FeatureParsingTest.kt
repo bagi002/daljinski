@@ -7,6 +7,8 @@ import com.btremote.features.power.PowerTimer
 import com.btremote.features.power.minutesLabel
 import com.btremote.features.power.parsePowerTimer
 import com.btremote.features.youtube.YoutubeStore
+import com.btremote.features.youtube.YtLink
+import com.btremote.features.youtube.parseYoutubeLink
 import com.btremote.features.youtube.YtQualities
 import com.btremote.features.youtube.YtQuality
 import com.btremote.features.youtube.YtPlayer
@@ -95,6 +97,30 @@ class FeatureParsingTest {
         val fast = pointerDelta(100f, 0f).first / 100f
         assert(fast > slow)
         assertEquals(3f, fast, 0.001f)
+    }
+
+    @Test
+    fun recognizesYoutubeLinks() {
+        val id = "dQw4w9WgXcQ"
+        for (link in listOf(
+            "https://www.youtube.com/watch?v=$id",
+            "https://m.youtube.com/watch?feature=share&v=$id",
+            "youtube.com/watch?v=$id&list=PL123",
+            "https://youtu.be/$id?si=abcDEF",
+            "https://www.youtube.com/shorts/$id",
+            "https://youtube.com/live/$id?feature=share",
+            "https://music.youtube.com/watch?v=$id",
+            "Pogledaj ovo: https://youtu.be/$id super je",
+        )) {
+            assertEquals(link, YtLink(id), parseYoutubeLink(link))
+        }
+        assertEquals(YtLink(id, 90), parseYoutubeLink("https://youtu.be/$id?t=90"))
+        assertEquals(YtLink(id, 3723), parseYoutubeLink("https://www.youtube.com/watch?v=$id&t=1h2m3s"))
+        assertEquals(YtLink(id, 75), parseYoutubeLink("https://youtu.be/$id?t=75s"))
+        assertNull(parseYoutubeLink("lofi muzika"))
+        assertNull(parseYoutubeLink("https://www.youtube.com/@LofiGirl"))
+        assertNull(parseYoutubeLink("https://www.youtube.com/watch?v=kratak"))
+        assertNull(parseYoutubeLink("https://example.com/watch?v=$id"))
     }
 
     @Test
