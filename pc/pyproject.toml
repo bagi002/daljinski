@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bt-remote"
+version = "0.1.0"
+description = "Servis za kontrolu Ubuntu računara sa Android telefona preko Bluetooth-a"
+requires-python = ">=3.12"
+dependencies = [
+    "dbus-fast>=2.0",
+    "websockets>=13",
+    "yt-dlp>=2025.1.1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+    "pytest-asyncio>=0.23",
+]
+
+[project.scripts]
+bt-remote = "bt_remote.__main__:main"
+bt-remote-pair = "bt_remote.pair:main"
+
+[tool.setuptools.packages.find]
+include = ["bt_remote*"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]

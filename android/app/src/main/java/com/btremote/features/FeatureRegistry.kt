@@ -1,0 +1,22 @@
+package com.btremote.features
+
+import com.btremote.features.browser.BrowserFeature
+import com.btremote.features.power.PowerFeature
+import com.btremote.features.volume.VolumeFeature
+import com.btremote.features.youtube.YoutubeFeature
+
+object FeatureRegistry {
+    /** Redoslijed ovdje = redoslijed pločica na početnom ekranu. */
+    val all: List<RemoteFeature> = listOf(
+        YoutubeFeature,
+        VolumeFeature,
+        BrowserFeature,
+        PowerFeature,
+    )
+
+    /** Funkcionalnosti čije module PC podržava (iz system.hello). */
+    fun available(modules: Map<String, List<String>>, features: List<RemoteFeature> = all): List<RemoteFeature> =
+        features.filter { it.requiredModule in modules }
+
+    fun byId(id: String): RemoteFeature? = all.find { it.id == id }
+}

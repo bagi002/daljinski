@@ -1,0 +1,143 @@
+# 📱 Daljinski
+
+**Upravljaj Ubuntu računarom sa Android telefona preko Bluetooth-a.** Ne treba ti Wi‑Fi, internet nalog ni server: telefon razgovara direktno sa računarom.
+
+Idealno za računar spojen na TV: zavališ se na kauč, na telefonu potražiš video, a on se pusti preko cijelog ekrana na računaru.
+
+| | Šta može |
+|---|---|
+| ▶️ **YouTube** | Pretraga sa telefona (ista lista kao na ekranu računara), puštanje preko cijelog ekrana, pauza, premotavanje, klizač, **sljedeći video**, **preskakanje reklame**, **izbor kvaliteta** |
+| 🔊 **Zvuk** | Glasnije, tiše, isključi zvuk, klizač. Dugmad za jačinu zvuka na telefonu mijenjaju zvuk računara (može se isključiti). |
+| 🌐 **Browser** | Otvori Chrome, pretraži Google, kucaj u polja na stranici sa tastature telefona, Enter, Briši, Tab, nazad |
+| ⏻ **Gašenje** | Ugasi ili restartuj računar, ili **ugasi kasnije** (15 min, 30 min, 1 h… ili koliko hoćeš), sa odbrojavanjem i dugmetom za otkazivanje |
+
+Aplikacija se sama spaja čim je otvoriš. Ako računar nije dostupan, sama se ponovo spoji kad postane dostupan.
+
+---
+
+## 🚀 Instalacija (oko 5 minuta)
+
+### Šta ti treba
+
+- **Računar:** Ubuntu **24.04 ili noviji** sa Bluetooth-om (ugrađenim ili USB adapterom) i [Google Chrome](https://www.google.com/chrome/)
+- **Telefon:** Android **8.0 ili noviji**
+
+### 1. Računar
+
+Otvori Terminal (`Ctrl+Alt+T`) i nalijepi:
+
+```bash
+sudo apt install -y git python3-venv
+git clone https://github.com/bagi002/daljinski.git ~/daljinski
+~/daljinski/pc/install/install.sh
+```
+
+Na kraju te skripta pita **„Upariti telefon sada?“**. Pritisni Enter, pa na telefonu:
+
+1. *Podešavanja → Bluetooth → Upari novi uređaj*
+2. Izaberi svoj računar i potvrdi kod
+
+Računar prihvata uparivanje sam i pamti tvoj telefon kao jedini koji smije da upravlja njime.
+
+> 💡 Servis se sam pokreće pri svakoj prijavi na računar. Ako hoćeš da radi odmah po paljenju (bez kucanja lozinke), uključi
+> *Settings → System → Users → Automatic Login*.
+
+### 2. Telefon
+
+1. Na telefonu otvori **[Daljinski.apk](https://github.com/bagi002/daljinski/releases/latest/download/Daljinski.apk)** i preuzmi ga.
+2. Otvori preuzeti fajl i instaliraj ga. Telefon će pitati da li dozvoljavaš instalaciju iz preglednika: dozvoli.
+3. Otvori **Daljinski**, dozvoli Bluetooth i izaberi svoj računar sa liste.
+
+Gotovo! 🎉
+
+---
+
+## ❓ Česta pitanja i problemi
+
+<details>
+<summary><b>Moj računar se ne pojavljuje na listi u aplikaciji</b></summary>
+
+Lista prikazuje samo uparene uređaje. Upari telefon ponovo:
+
+```bash
+~/.local/share/bt-remote/venv/bin/bt-remote-pair --add-to-config
+systemctl --user restart bt-remote
+```
+</details>
+
+<details>
+<summary><b>Aplikacija stalno piše „Čekam računar“</b></summary>
+
+Provjeri da li servis radi:
+
+```bash
+systemctl --user status bt-remote
+journalctl --user -u bt-remote -n 30
+```
+
+Ako u logu piše `odbijena veza ... nije u allowed_devices`, telefon nije na listi dozvoljenih. Upari ga ponovo (vidi iznad) ili u
+`~/.config/bt-remote/config.toml` stavi `allowed_devices = []` (tada smije svaki upareni telefon).
+</details>
+
+<details>
+<summary><b>Telefon je već bio uparen sa računarom od ranije</b></summary>
+
+Onda ne moraš ništa da uparuješ: kad te skripta pita „Upariti telefon sada?“, odgovori `n`. Lista dozvoljenih telefona
+ostaje prazna, a tada smije svaki telefon koji je uparen sa računarom. Ako želiš da smije samo tvoj, na telefonu
+„zaboravi“ računar i upari ga ponovo komandom `~/.local/share/bt-remote/venv/bin/bt-remote-pair --add-to-config`.
+</details>
+
+<details>
+<summary><b>Gašenje kaže „sistem ne dozvoljava gašenje bez lozinke“</b></summary>
+
+Ubuntu traži lozinku za gašenje kad je na računaru prijavljen još neki korisnik. Odjavi drugog korisnika.
+</details>
+
+<details>
+<summary><b>YouTube pretraga ili kontrole prestanu da rade</b></summary>
+
+YouTube povremeno mijenja svoju stranicu. Ažuriraj daljinski:
+
+```bash
+cd ~/daljinski && git pull && ./pc/install/install.sh
+```
+</details>
+
+<details>
+<summary><b>Hoću da budem prijavljen na svoj YouTube/Google nalog</b></summary>
+
+Daljinski koristi poseban Chrome profil. U prozoru Chrome-a koji daljinski otvori prijavi se na svoj Google nalog jednom; prijava ostaje zapamćena.
+</details>
+
+<details>
+<summary><b>Kako da ažuriram ili uklonim daljinski?</b></summary>
+
+- **Ažuriranje računara:** `cd ~/daljinski && git pull && ./pc/install/install.sh`
+- **Ažuriranje telefona:** preuzmi novi APK sa linka iznad i instaliraj ga preko starog
+- **Uklanjanje:** `~/daljinski/pc/install/uninstall.sh --purge`, pa obriši aplikaciju sa telefona
+</details>
+
+---
+
+## 🔒 Sigurnost
+
+- Komande primaju samo **upareni** telefoni sa liste `allowed_devices` (uparivanje upiše tvoj telefon tamo automatski).
+- Servis radi kao tvoj korisnik, bez `sudo`. Ne otvara nijedan mrežni port, osim opcionalnog razvojnog porta koji je dostupan samo sa samog računara.
+- Chrome se pokreće sa posebnim profilom, pa tvoj obični Chrome ostaje netaknut.
+
+---
+
+## 🛠️ Za programere
+
+```
+pc/        PC servis (Python 3.12+, asyncio, BlueZ preko D-Bus-a, Chrome DevTools Protocol)
+android/   Android aplikacija (Kotlin, Jetpack Compose)
+docs/      PLAN.md: arhitektura, protokol, sve akcije
+```
+
+- Kako radi i protokol (JSON linije preko RFCOMM-a): [docs/PLAN.md](docs/PLAN.md)
+- PC servis, testovi, alat za komandnu liniju i dodavanje modula: [pc/README.md](pc/README.md)
+- Android build i dodavanje novog ekrana: [android/README.md](android/README.md)
+
+Arhitektura je modularna: nova funkcija je jedan Python fajl u `pc/bt_remote/modules/` i jedan ekran u `android/.../features/`.
+Telefon prikaže pločicu samo za module koje računar prijavi.

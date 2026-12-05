@@ -1,0 +1,22 @@
+# Python
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+
+# Android / Gradle
+.gradle/
+build/
+.kotlin/
+local.properties
+.idea/
+*.iml
+captures/
+android/dist/
+*.apk
+*.keystore
+*.jks
+
+# Ostalo
+.claude/
+.vscode/

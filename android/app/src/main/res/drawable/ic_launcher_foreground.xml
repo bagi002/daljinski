@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Daljinski upravljač: tijelo, krug sa strelicama i dugmad. Sigurna zona 66dp u sredini 108dp. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M42,26h24a8,8 0,0 1,8 8v40a8,8 0,0 1,-8 8h-24a8,8 0,0 1,-8 -8v-40a8,8 0,0 1,8 -8z" />
+    <path android:fillColor="#FF1D4ED8"
+        android:pathData="M54,36m-10,0a10,10 0,1 1,20 0a10,10 0,1 1,-20 0" />
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M54,36m-3.5,0a3.5,3.5 0,1 1,7 0a3.5,3.5 0,1 1,-7 0" />
+    <path android:fillColor="#FF1D4ED8"
+        android:pathData="M44,54h6v6h-6zM58,54h6v6h-6zM44,66h6v6h-6zM58,66h6v6h-6z" />
+</vector>

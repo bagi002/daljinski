@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+# Instalira ili ažurira bt-remote kao korisnički systemd servis.
+# Može se pokretati više puta: postojeći config se ne dira.
+set -euo pipefail
+
+SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/bt-remote"
+VENV="$DATA_DIR/venv"
+CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/bt-remote"
+UNIT_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
+UNIT="bt-remote.service"
+
+say() { printf '\033[1m==> %s\033[0m\n' "$*"; }
+die() { printf '\033[31mGREŠKA: %s\033[0m\n' "$*" >&2; exit 1; }
+
+if [ "$(id -u)" -eq 0 ]; then
+    die "pokreni bez sudo: servis radi kao tvoj korisnik"
+fi
+
+say "Provjeravam potrebne programe"
+for cmd in python3 wpctl bluetoothctl systemctl busctl; do
+    command -v "$cmd" >/dev/null || die "nedostaje '$cmd'"
+done
+python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 12) else 1)' \
+    || die "potreban je Python 3.12 ili noviji"
+python3 -c 'import venv, ensurepip' 2>/dev/null \
+    || die "nedostaje python3-venv (sudo apt install python3-venv)"
+if ! command -v google-chrome >/dev/null && ! command -v google-chrome-stable >/dev/null \
+    && ! command -v chromium >/dev/null && ! command -v chromium-browser >/dev/null; then
+    printf '\033[33mUPOZORENJE: Google Chrome nije instaliran; YouTube i Browser neće raditi.\n'
+    printf '            Preuzmi ga sa https://www.google.com/chrome i pokreni skriptu ponovo.\033[0m\n'
+fi
+
+say "Python okruženje: $VENV"
+mkdir -p "$DATA_DIR"
+if [ ! -x "$VENV/bin/python" ]; then
+    python3 -m venv "$VENV"
+fi
+"$VENV/bin/pip" install --quiet --upgrade pip
+"$VENV/bin/pip" install --quiet --upgrade "$SRC_DIR"
+# yt-dlp mora biti svjež: YouTube često mijenja stranicu i stare verzije prestanu raditi.
+"$VENV/bin/pip" install --quiet --upgrade yt-dlp
+
+say "Konfiguracija: $CONFIG_DIR/config.toml"
+mkdir -p "$CONFIG_DIR"
+if [ -f "$CONFIG_DIR/config.toml" ]; then
+    echo "    postoji, ne mijenjam je"
+else
+    cp "$SRC_DIR/config.example.toml" "$CONFIG_DIR/config.toml"
+    echo "    napravljena iz config.example.toml"
+fi
+
+say "Systemd servis: $UNIT_DIR/$UNIT"
+mkdir -p "$UNIT_DIR"
+sed "s|@SRC_DIR@|$SRC_DIR|g" "$SRC_DIR/install/$UNIT" > "$UNIT_DIR/$UNIT"
+# Privremeni razvojni servis (systemd-run) ne smije raditi uporedo sa pravim.
+systemctl --user stop bt-remote-dev.service 2>/dev/null || true
+systemctl --user daemon-reload
+systemctl --user enable "$UNIT" >/dev/null
+systemctl --user restart "$UNIT"
+
+sleep 2
+if systemctl --user is-active --quiet "$UNIT"; then
+    say "Servis radi"
+else
+    journalctl --user -u "$UNIT" -n 20 --no-pager -o cat || true
+    die "servis nije pokrenut, vidi log iznad"
+fi
+journalctl --user -u "$UNIT" -n 8 --no-pager -o cat | sed 's/^/    /'
+
+# Prva instalacija: ponudi uparivanje telefona odmah.
+if [ -t 0 ] && ! grep -qE '^allowed_devices *= *\[ *"' "$CONFIG_DIR/config.toml"; then
+    echo
+    read -r -p "Upariti telefon sada? [D/n] " answer
+    case "${answer:-d}" in
+        [nN]*) ;;
+        *)
+            echo "Na telefonu otvori Podešavanja -> Bluetooth -> upari novi uređaj i izaberi '$(hostname)'."
+            echo "Potvrdi kod na telefonu (računar prihvata sam). Imaš 3 minute."
+            if "$VENV/bin/bt-remote-pair" --add-to-config; then
+                systemctl --user restart "$UNIT"
+                say "Telefon je uparen"
+            fi
+            ;;
+    esac
+fi
+
+cat <<EOF
+
+Gotovo. Servis se sam pokreće kad se prijaviš na računar.
+
+  Status:        systemctl --user status bt-remote
+  Logovi:        journalctl --user -u bt-remote -f
+  Uparivanje:    $VENV/bin/bt-remote-pair --add-to-config
+                 (zatim na telefonu u Bluetooth podešavanjima izaberi '$(hostname)')
+  Ažuriranje:    ponovo pokreni ovu skriptu
+  Uklanjanje:    $SRC_DIR/install/uninstall.sh
+
+Da servis radi odmah po paljenju računara (bez kucanja lozinke), uključi
+automatsku prijavu: Settings -> System -> Users -> Automatic Login.
+EOF

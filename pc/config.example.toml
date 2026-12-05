@@ -1,0 +1,46 @@
+# bt-remote konfiguracija. Kopiraj u ~/.config/bt-remote/config.toml
+# Sve vrijednosti su opcionalne; ovdje su prikazane podrazumijevane.
+
+# Bluetooth adrese telefona koji se smiju spojiti. Prazna lista = svaki upareni uređaj.
+# Adresu telefona vidiš sa: bluetoothctl devices Paired
+allowed_devices = []
+# allowed_devices = ["AA:BB:CC:DD:EE:FF"]
+
+# Moduli koje ne želiš (npr. ["power"]). Modul "system" se ne može isključiti.
+disabled_modules = []
+
+# DEBUG, INFO, WARNING, ERROR
+log_level = "INFO"
+
+# Koliko najduže smije trajati jedna akcija (sekunde).
+action_timeout_s = 30
+
+[bluetooth]
+# RFCOMM kanal (1-29). Telefon ga ne mora znati, nalazi servis po UUID-u.
+channel = 22
+# Prijavi servis i kao standardni serijski port (SPP, kanal channel+1), da se mogu
+# spojiti obične terminal aplikacije bez podešavanja UUID-a. Samo za testiranje.
+spp_compat = false
+
+[dev_tcp]
+# Razvojni TCP (za tools/cli.py), sluša samo na 127.0.0.1. Uključuje se i sa --dev-tcp.
+enabled = false
+port = 8765
+
+[power]
+# Pauza (sekunde) između odgovora telefonu i gašenja/restarta.
+delay_s = 1.5
+
+[chrome]
+# Chrome kojim upravlja daljinski. Koristi poseban profil (u njega se jednom
+# prijaviš na Google/YouTube); tvoj obični Chrome ostaje netaknut.
+# binary = "/usr/bin/google-chrome"          # podrazumijevano: pronađe sam
+# profile_dir = "~/.local/share/bt-remote/chrome-profile"
+debug_port = 9222                            # CDP, sluša samo na 127.0.0.1
+start_timeout_s = 15
+# extra_args = ["--force-device-scale-factor=1.25"]
+
+[youtube]
+search_timeout_s = 15     # najduže čekanje na rezultate pretrage
+video_wait_s = 15         # najduže čekanje da se video učita poslije youtube.play
+state_interval_s = 1.0    # koliko često se šalje događaj youtube.state
