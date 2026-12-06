@@ -49,8 +49,9 @@ Kad korisnik odluči o `needs-review` issue-u (odobri ili odbije), skini tu ozna
   mrežu, pošalje kod, napravi izdanje sa `RCLin.apk` i obriše privremena izdanja: `x.y.0` ostaju zauvijek, a
   zakrpe `x.y.z` (z > 0) se brišu čim izađe novija `x.(y+1).0`. Tagovi ostaju (uputstvo za stare verzije
   koristi `v0.10.0`).
-- APK mora imati ključ za prijave (`~/.config/rclin/report-token`: fine-grained token, samo Issues read/write
-  na `bagi002/daljinski`); `release.sh` odbija bez njega. Ključ nikad ne ide u git ni u poruke.
+- Ključ za prijave (`~/.config/rclin/report-token`: fine-grained token, samo Issues read/write na
+  `bagi002/daljinski`) se ugrađuje u APK ako postoji; bez njega prijave bez `gh`-a idu preko formulara.
+  Korisnik ga dodaje sam (issue sa oznakom `owner-task`). Ključ nikad ne ide u git ni u poruke.
 - Prije objave: svi testovi prolaze (`cd pc && .venv/bin/python -m pytest -q`;
   `cd android && JAVA_HOME=/snap/android-studio/current/jbr ./gradlew testDebugUnitTest`) i nema otvorenih
   potvrđenih bugova (vidi gore).

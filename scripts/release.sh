@@ -27,8 +27,7 @@ if gh release view "$TAG" >/dev/null 2>&1; then
 fi
 # Prijave iz aplikacije bez gh-a idu ključem ugrađenim u APK (vidi android/app/build.gradle.kts).
 if [ -z "${RCLIN_REPORT_TOKEN:-}" ] && [ ! -s "$HOME/.config/rclin/report-token" ]; then
-    echo "nema ključa za prijave (~/.config/rclin/report-token): APK ne bi mogao slati prijave bez gh" >&2
-    exit 1
+    echo "upozorenje: nema ključa za prijave (~/.config/rclin/report-token): bez gh-a prijave idu preko formulara u pregledaču" >&2
 fi
 if [ -n "$(git status --porcelain)" ]; then
     echo "ima necommitovanih izmjena: prvo commit" >&2
