@@ -125,10 +125,10 @@ def asset(name, url):
 async def test_check_gives_apk_url(mod):
     m, _ = mod
     base = "https://github.com/bagi002/daljinski/releases/download/v9.0.0/"
-    m.fetch = FakeGitHub("v9.0.0", assets=[asset("Daljinski.apk", base + "Daljinski.apk"), asset("RCLin.apk", base + "RCLin.apk")])
+    m.fetch = FakeGitHub("v9.0.0", assets=[asset("drugo.zip", base + "drugo.zip"), asset("RCLin.apk", base + "RCLin.apk")])
     assert (await m.check())["apk_url"] == base + "RCLin.apk"
     m.fetch = FakeGitHub("v9.0.0", assets=[asset("Daljinski.apk", base + "Daljinski.apk")])
-    assert (await m.check(force=True))["apk_url"] == base + "Daljinski.apk"
+    assert (await m.check(force=True))["apk_url"] is None
     m.fetch = FakeGitHub("v9.0.0", assets=[asset("RCLin.apk", "https://zlo.example/RCLin.apk")])
     assert (await m.check(force=True))["apk_url"] is None
 

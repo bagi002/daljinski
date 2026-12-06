@@ -25,8 +25,6 @@ import java.net.URL
 
 const val GITHUB_REPO = "bagi002/daljinski"
 const val APK_ASSET = "RCLin.apk"
-/** Ime APK-a prije RCLin-a; izdanja ga i dalje nose da bi se starije verzije mogle ažurirati. */
-const val LEGACY_APK_ASSET = "Daljinski.apk"
 
 /** Najnovije izdanje sa GitHub-a. */
 data class Release(val version: String, val apkUrl: String?, val notes: String)
@@ -51,7 +49,7 @@ fun parseRelease(json: String): Release? {
     if (parseVersion(tag) == null) return null
     val assets = (obj["assets"] as? JsonArray)?.mapNotNull { it as? JsonObject }.orEmpty()
     fun asset(name: String) = assets.firstOrNull { runCatching { it["name"]?.jsonPrimitive?.content }.getOrNull() == name }
-    val apk = asset(APK_ASSET) ?: asset(LEGACY_APK_ASSET)
+    val apk = asset(APK_ASSET)
     val url = apk?.let { runCatching { it["browser_download_url"]?.jsonPrimitive?.content }.getOrNull() }
         ?.takeIf { it.startsWith("https://github.com/$GITHUB_REPO/") }
     val notes = runCatching { obj["body"]?.jsonPrimitive?.content }.getOrNull().orEmpty()

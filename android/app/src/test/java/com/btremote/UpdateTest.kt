@@ -24,25 +24,24 @@ class UpdateTest {
     fun parsesGithubRelease() {
         val json = """{"tag_name":"v0.9.0","body":"novo","assets":[
             {"name":"drugo.zip","browser_download_url":"https://github.com/bagi002/daljinski/releases/download/v0.9.0/drugo.zip"},
-            {"name":"Daljinski.apk","browser_download_url":"https://github.com/bagi002/daljinski/releases/download/v0.9.0/Daljinski.apk"}]}"""
+            {"name":"RCLin.apk","browser_download_url":"https://github.com/bagi002/daljinski/releases/download/v0.9.0/RCLin.apk"}]}"""
         assertEquals(
-            Release("0.9.0", "https://github.com/bagi002/daljinski/releases/download/v0.9.0/Daljinski.apk", "novo"),
+            Release("0.9.0", "https://github.com/bagi002/daljinski/releases/download/v0.9.0/RCLin.apk", "novo"),
             parseRelease(json),
         )
     }
 
     @Test
-    fun prefersRclinApk() {
+    fun onlyRclinApk() {
         val base = "https://github.com/bagi002/daljinski/releases/download/v0.10.0/"
         val json = """{"tag_name":"v0.10.0","assets":[
-            {"name":"Daljinski.apk","browser_download_url":"${base}Daljinski.apk"},
-            {"name":"RCLin.apk","browser_download_url":"${base}RCLin.apk"}]}"""
-        assertEquals(base + "RCLin.apk", parseRelease(json)!!.apkUrl)
+            {"name":"Daljinski.apk","browser_download_url":"${base}Daljinski.apk"}]}"""
+        assertNull(parseRelease(json)!!.apkUrl)
     }
 
     @Test
     fun ignoresForeignApkUrlAndBadTag() {
-        val foreign = """{"tag_name":"v0.9.0","assets":[{"name":"Daljinski.apk","browser_download_url":"https://zlo.example/Daljinski.apk"}]}"""
+        val foreign = """{"tag_name":"v0.9.0","assets":[{"name":"RCLin.apk","browser_download_url":"https://zlo.example/RCLin.apk"}]}"""
         assertNull(parseRelease(foreign)!!.apkUrl)
         assertNull(parseRelease("""{"tag_name":"nightly"}"""))
         assertNull(parseRelease("nije json"))

@@ -40,11 +40,9 @@ najlakše kroz `RemoteButton`, koji sam prikaže grešku u snackbar-u. Događaji
 ```bash
 ./gradlew assembleDebug
 cp app/build/outputs/apk/debug/app-debug.apk /tmp/RCLin.apk
-cp /tmp/RCLin.apk /tmp/Daljinski.apk
-gh release create v<verzija> /tmp/RCLin.apk /tmp/Daljinski.apk --title "RCLin <verzija>" --notes "..."
+gh release create v<verzija> /tmp/RCLin.apk --title "RCLin <verzija>" --notes "..."
 ```
 
 Fajl se mora zvati `RCLin.apk`, jer README vodi na
-`releases/latest/download/RCLin.apk`. Isti APK ide i kao `Daljinski.apk`: verzije do 0.9.x
-traže to ime kad se ažuriraju iz aplikacije. APK je potpisan debug ključem računara na kojem je napravljen:
+`releases/latest/download/RCLin.apk`. APK je potpisan debug ključem računara na kojem je napravljen:
 nova verzija se instalira preko stare samo ako je potpisana istim ključem.

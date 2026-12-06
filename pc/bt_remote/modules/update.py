@@ -31,8 +31,8 @@ DEFAULT_REPO = "bagi002/daljinski"
 CHECK_CACHE_S = 120
 WATCH_INTERVAL_S = 300
 WATCH_FIRST_DELAY_S = 15
-# Ime APK-a u izdanju: novo, pa staro (izdanja nose oba).
-APK_ASSETS = ("RCLin.apk", "Daljinski.apk")
+# Ime APK-a u izdanju.
+APK_ASSET = "RCLin.apk"
 HTTP_TIMEOUT_S = 20
 MAX_DOWNLOAD = 50 * 1024 * 1024
 _TAG_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)$")
@@ -111,11 +111,10 @@ class UpdateModule(Module):
     def _apk_url(self, data: dict) -> str | None:
         assets = [a for a in data.get("assets") or [] if isinstance(a, dict)]
         prefix = f"https://github.com/{self.repo}/"
-        for name in APK_ASSETS:
-            for a in assets:
-                url = a.get("browser_download_url")
-                if a.get("name") == name and isinstance(url, str) and url.startswith(prefix):
-                    return url
+        for a in assets:
+            url = a.get("browser_download_url")
+            if a.get("name") == APK_ASSET and isinstance(url, str) and url.startswith(prefix):
+                return url
         return None
 
     async def latest_release(self, force: bool = False) -> dict:
