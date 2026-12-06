@@ -86,6 +86,10 @@ class ConnectionManager(
     private val _state = MutableStateFlow<ConnectionState>(ConnectionState.Stopped)
     val state: StateFlow<ConnectionState> = _state.asStateFlow()
 
+    private val _wifiProblem = MutableStateFlow<String?>(null)
+    /** Zašto zadnji pokušaj Wi-Fi veze nije uspio (null: uspio ili još nije pokušan). Za prikaz na ekranu. */
+    val wifiProblem: StateFlow<String?> = _wifiProblem.asStateFlow()
+
     private val client = MutableStateFlow<RemoteClient?>(null)
     private var loop: Job? = null
 
@@ -196,29 +200,42 @@ class ConnectionManager(
 
     /** Wi-Fi veza ako je moguća, inače null (bez čekanja ako telefon nije na Wi-Fi-ju). */
     private suspend fun tryWifi(address: String): Link? {
-        val info = store.wifiInfo(address) ?: return null
-        if (!env.onWifi()) return null
+        val info = store.wifiInfo(address) ?: run {
+            _wifiProblem.value = t("računar još nije poslao podatke za Wi‑Fi", "the computer has not sent Wi‑Fi details yet")
+            return null
+        }
+        if (!env.onWifi()) {
+            _wifiProblem.value = t("telefon nije na Wi‑Fi mreži", "the phone is not on Wi‑Fi")
+            return null
+        }
+        if (info.addresses.isEmpty()) {
+            _wifiProblem.value = t("računar nije javio svoju adresu u mreži", "the computer reported no network address")
+            return null
+        }
         for (host in info.addresses) {
             val transport = try {
                 env.connectWifi(host, info.port, info.certSha256)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                _wifiProblem.value = t("ne mogu do $host:${info.port}", "cannot reach $host:${info.port}") + " (${reason(e)})"
                 continue
             }
             val c = RemoteClient(transport, scope)
             try {
-                return Link(c, hello(c, info.token), wifi = true)
+                return Link(c, hello(c, info.token), wifi = true).also { _wifiProblem.value = null }
             } catch (e: CancellationException) {
                 c.close()
                 throw e
             } catch (e: RemoteException) {
                 c.close()
+                _wifiProblem.value = t("računar je odbio prijavu", "the computer refused the login") + " (${e.message})"
                 // Računar ima novi ključ: stari zaboravi, novi stiže preko Bluetooth-a.
                 if (e.code == UNAUTHORIZED) store.saveWifiInfo(address, null)
                 return null
             } catch (e: Exception) {
                 c.close()
+                _wifiProblem.value = t("prijava preko Wi‑Fi-ja nije uspjela", "Wi‑Fi login failed") + " (${reason(e)})"
             }
         }
         return null
@@ -280,15 +297,23 @@ class ConnectionManager(
         }
     }
 
+    private fun reason(e: Exception): String = listOfNotNull(e.javaClass.simpleName, e.message).joinToString(": ")
+
     /** Preuzme (osvježi) podatke za Wi-Fi preko Bluetooth-a, pa povremeno pokušava Wi-Fi. */
     private suspend fun upgradeToWifi(c: RemoteClient, link: Link, address: String): Link? {
-        if ("wifi" !in parseModules(link.hello)["system"].orEmpty()) return null // stariji PC servis
+        if ("wifi" !in parseModules(link.hello)["system"].orEmpty()) {
+            _wifiProblem.value = t("servis na računaru ne podržava Wi‑Fi", "the computer's service does not support Wi‑Fi")
+            return null // stariji PC servis
+        }
         suspend fun refresh() {
             try {
-                store.saveWifiInfo(address, WifiInfo.parse(c.call("system.wifi")))
+                val info = WifiInfo.parse(c.call("system.wifi"))
+                if (info == null) _wifiProblem.value = t("Wi‑Fi je isključen na računaru", "Wi‑Fi is turned off on the computer")
+                store.saveWifiInfo(address, info)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                _wifiProblem.value = t("ne mogu dobiti podatke za Wi‑Fi", "cannot get Wi‑Fi details") + " (${reason(e)})"
                 // nije presudno: ostajemo na Bluetooth-u
             }
         }

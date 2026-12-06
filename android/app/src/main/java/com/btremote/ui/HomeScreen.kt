@@ -39,6 +39,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -83,7 +85,9 @@ fun HomeScreen(
             com.btremote.update.AppUpdateBanner()
             when (state) {
                 is ConnectionState.Connected -> {
-                    ConnectedBanner(state)
+                    val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as com.btremote.App
+                    val wifiProblem by app.connection.wifiProblem.collectAsStateWithLifecycle()
+                    ConnectedBanner(state, if (state.wifi) null else wifiProblem)
                     if ("update" in state.modules) com.btremote.update.PcUpdateBanner(remote)
                     if ("volume" in state.modules) {
                         com.btremote.features.volume.QuickVolumeBar(remote, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
@@ -120,7 +124,7 @@ fun HomeScreen(
 }
 
 @Composable
-private fun ConnectedBanner(state: ConnectionState.Connected) {
+private fun ConnectedBanner(state: ConnectionState.Connected, wifiProblem: String?) {
     Surface(
         color = MaterialTheme.colorScheme.secondaryContainer,
         shape = MaterialTheme.shapes.large,
@@ -136,6 +140,13 @@ private fun ConnectedBanner(state: ConnectionState.Connected) {
             Column {
                 Text(if (state.wifi) t("Spojeno preko Wi‑Fi-ja", "Connected over Wi‑Fi") else t("Spojeno preko Bluetooth-a", "Connected over Bluetooth"), style = MaterialTheme.typography.labelMedium)
                 Text(state.hostname, style = MaterialTheme.typography.titleMedium)
+                if (wifiProblem != null) {
+                    Text(
+                        "Wi‑Fi: $wifiProblem",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
     }

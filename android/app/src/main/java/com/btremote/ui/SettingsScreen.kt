@@ -105,6 +105,10 @@ fun SettingsScreen(app: App, onChooseDevice: () -> Unit, onBack: () -> Unit) {
                     null
                 },
             )
+            val wifiProblem by app.connection.wifiProblem.collectAsStateWithLifecycle()
+            if (s is ConnectionState.Connected && !s.wifi && wifiProblem != null) {
+                Info(t("Zašto nije Wi‑Fi", "Why not Wi‑Fi"), wifiProblem)
+            }
             OutlinedButton(onClick = onChooseDevice) {
                 Icon(Icons.Filled.Computer, contentDescription = null)
                 Text("  " + t("Promijeni računar", "Change computer"))

@@ -32,6 +32,7 @@ from typing import Any
 from ..config import Config
 from ..server import Hub
 
+TLS_HANDSHAKE_TIMEOUT_S = 10
 log = logging.getLogger(__name__)
 
 # Pseudo-uređaj za lokalni razvojni TCP (tools/cli.py): smije se prijaviti samo sa 127.0.0.1.
@@ -186,14 +187,15 @@ class WifiTransport:
         self.credentials = credentials or WifiCredentials()
         self.is_paired = is_paired
         self._server: asyncio.Server | None = None
+        self._ssl: ssl.SSLContext | None = None
 
     async def start(self) -> None:
         # Greška ovdje ne smije srušiti servis: Bluetooth radi i bez Wi-Fi-ja.
         try:
             self.credentials.ensure()
-            self._server = await asyncio.start_server(
-                self._on_client, self.host, self.port, ssl=self.credentials.ssl_context(), ssl_handshake_timeout=10,
-            )
+            self._ssl = self.credentials.ssl_context()
+            # TLS se pokreće ručno u _on_client, da se neuspjelo rukovanje vidi u logu.
+            self._server = await asyncio.start_server(self._on_client, self.host, self.port)
         except (OSError, subprocess.SubprocessError, ssl.SSLError) as e:
             log.error("Wi-Fi veza isključena, ne mogu je pokrenuti: %s", e)
             self._server = None
@@ -234,6 +236,12 @@ class WifiTransport:
         host = addr[0] if addr else ""
         if not is_local_peer(host):
             log.warning("odbijena Wi-Fi veza sa %s: nije lokalna mreža", host or "?")
+            writer.close()
+            return
+        try:
+            await writer.start_tls(self._ssl, ssl_handshake_timeout=TLS_HANDSHAKE_TIMEOUT_S)
+        except (OSError, ssl.SSLError, asyncio.TimeoutError, ConnectionError) as e:
+            log.info("Wi-Fi veza sa %s nije uspjela (TLS): %s", host, e or type(e).__name__)
             writer.close()
             return
         peer = f"wifi:{host}"
