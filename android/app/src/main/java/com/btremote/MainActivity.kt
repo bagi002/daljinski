@@ -181,6 +181,7 @@ private fun AppNavigation(app: App) {
                     state = state,
                     remote = connection,
                     onOpenFeature = { nav.navigate("feature/${it.id}") },
+                    onOpenDeveloper = { nav.navigate("developer") },
                     onOpenSettings = { nav.navigate("settings") },
                     onReport = { nav.navigate("report") },
                     onChooseDevice = { nav.navigate("connect") },
@@ -220,6 +221,13 @@ private fun AppNavigation(app: App) {
                         app.bluetooth.refreshServices()
                     },
                     onOpenBluetoothSettings = { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) },
+                    onBack = { nav.popBackStack() },
+                )
+            }
+            composable("developer") {
+                com.btremote.ui.DeveloperScreen(
+                    state,
+                    onOpen = { nav.navigate("feature/${it.id}") },
                     onBack = { nav.popBackStack() },
                 )
             }

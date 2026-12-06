@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.BluetoothDisabled
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.Computer
+import androidx.compose.material.icons.filled.DeveloperMode
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Settings
@@ -55,8 +56,6 @@ import com.btremote.connection.ConnectionState
 import com.btremote.features.FeatureRegistry
 import com.btremote.features.FeatureSection
 import com.btremote.features.RemoteFeature
-import com.btremote.ui.components.SectionTitle
-import androidx.compose.foundation.lazy.grid.GridItemSpan
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -64,6 +63,7 @@ fun HomeScreen(
     state: ConnectionState,
     remote: com.btremote.connection.Remote,
     onOpenFeature: (RemoteFeature) -> Unit,
+    onOpenDeveloper: () -> Unit,
     onOpenSettings: () -> Unit,
     onReport: () -> Unit,
     onChooseDevice: () -> Unit,
@@ -97,7 +97,7 @@ fun HomeScreen(
                     val wifiProblem by app.connection.wifiProblem.collectAsStateWithLifecycle()
                     ConnectedBanner(state, if (state.wifi) null else wifiProblem)
                     if ("update" in state.modules) com.btremote.update.PcUpdateBanner(remote)
-                    FeatureGrid(FeatureRegistry.available(state.modules), onOpenFeature)
+                    HomeGrid(FeatureRegistry.available(state.modules), onOpenFeature, onOpenDeveloper)
                 }
                 ConnectionState.Stopped -> Status(null, t("Pokrećem…", "Starting…"), progress = true)
                 ConnectionState.NeedsPermission -> Status(
@@ -157,41 +157,74 @@ private fun ConnectedBanner(state: ConnectionState.Connected, wifiProblem: Strin
     }
 }
 
+/** Boja i ikonica pločice „Developer“ koja otvara alate za programere. */
+private val DEVELOPER_ACCENT = Color(0xFF37474F)
+
 @Composable
-private fun FeatureGrid(features: List<RemoteFeature>, onOpen: (RemoteFeature) -> Unit) {
+private fun HomeGrid(features: List<RemoteFeature>, onOpen: (RemoteFeature) -> Unit, onOpenDeveloper: () -> Unit) {
     if (features.isEmpty()) {
         Status(null, t("Računar ne nudi nijednu funkcionalnost koju ova aplikacija zna.", "The computer offers no features this app knows."))
         return
     }
-    val haptic = LocalHapticFeedback.current
     val main = features.filter { it.section == FeatureSection.MAIN }
-    val developer = features.filter { it.section == FeatureSection.DEVELOPER }
+    val hasDeveloper = features.any { it.section == FeatureSection.DEVELOPER }
+    FeatureGrid(main, onOpen) {
+        if (hasDeveloper) {
+            item(key = "developer") {
+                Tile("Developer", Icons.Filled.DeveloperMode, DEVELOPER_ACCENT, onOpenDeveloper)
+            }
+        }
+    }
+}
+
+/** Mreža pločica (početni ekran i Developer); [extra] dodaje pločice na kraj. */
+@Composable
+fun FeatureGrid(
+    features: List<RemoteFeature>,
+    onOpen: (RemoteFeature) -> Unit,
+    modifier: Modifier = Modifier,
+    extra: androidx.compose.foundation.lazy.grid.LazyGridScope.() -> Unit = {},
+) {
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
         contentPadding = PaddingValues(16.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
+        modifier = modifier,
     ) {
-        items(main, key = { it.id }) { feature -> FeatureTile(feature, haptic, onOpen) }
-        if (developer.isNotEmpty()) {
-            item(key = "developer-header", span = { GridItemSpan(maxLineSpan) }) {
-                SectionTitle("Developer", Modifier.padding(top = 8.dp))
+        items(features, key = { it.id }) { feature -> Tile(feature.title, feature.icon, feature.accent) { onOpen(feature) } }
+        extra()
+    }
+}
+
+/** Ekran „Developer“: alati za programere (terminal, projekti...) u istoj mreži pločica. */
+@Composable
+fun DeveloperScreen(state: ConnectionState, onOpen: (RemoteFeature) -> Unit, onBack: () -> Unit) {
+    com.btremote.ui.components.FeatureScaffold(title = "Developer", onBack = onBack) { padding ->
+        val modules = (state as? ConnectionState.Connected)?.modules
+        val tools = modules?.let { FeatureRegistry.available(it).filter { f -> f.section == FeatureSection.DEVELOPER } }.orEmpty()
+        if (tools.isEmpty()) {
+            Box(Modifier.fillMaxSize().padding(padding)) {
+                Status(null, if (modules == null) t("Nisi spojen na računar", "Not connected to the computer") else t("Računar ne nudi alate za programere.", "The computer offers no developer tools."))
             }
-            items(developer, key = { it.id }) { feature -> FeatureTile(feature, haptic, onOpen) }
+        } else {
+            FeatureGrid(tools, onOpen, Modifier.padding(padding))
         }
     }
 }
 
 @Composable
-private fun FeatureTile(
-    feature: RemoteFeature,
-    haptic: androidx.compose.ui.hapticfeedback.HapticFeedback,
-    onOpen: (RemoteFeature) -> Unit,
+private fun Tile(
+    title: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    accent: Color,
+    onClick: () -> Unit,
 ) {
+    val haptic = LocalHapticFeedback.current
     Card(
         onClick = {
             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-            onOpen(feature)
+            onClick()
         },
         modifier = Modifier.aspectRatio(1.1f),
         shape = MaterialTheme.shapes.extraLarge,
@@ -199,17 +232,17 @@ private fun FeatureTile(
     ) {
         Box(
             Modifier.fillMaxSize().background(
-                Brush.linearGradient(listOf(feature.accent, feature.accent.copy(alpha = 0.65f))),
+                Brush.linearGradient(listOf(accent, accent.copy(alpha = 0.65f))),
             ),
         ) {
             Icon(
-                feature.icon,
+                icon,
                 contentDescription = null,
                 tint = Color.White,
                 modifier = Modifier.align(Alignment.Center).size(64.dp),
             )
             Text(
-                feature.title,
+                title,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = Color.White,
