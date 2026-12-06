@@ -128,7 +128,9 @@ uključen IBus: *Settings → Keyboard* (na Ubuntu-u je uključen podrazumijevan
 <details>
 <summary><b>Hoću da budem prijavljen na svoj YouTube/Google nalog</b></summary>
 
-RCLin koristi poseban Chrome profil. U prozoru Chrome-a koji RCLin otvori prijavi se na svoj Google nalog jednom; prijava ostaje zapamćena.
+RCLin koristi poseban Chrome profil, pa na početku nije prijavljen. Na YouTube ekranu aplikacije pritisni **Prijavi se**:
+na računaru se otvori Google prijava, a e-mail i lozinku kucaš sa telefona. To radiš samo jednom;
+prijava ostaje zapamćena. (Možeš se prijaviti i direktno u prozoru Chrome-a koji RCLin otvori.)
 </details>
 
 <details>

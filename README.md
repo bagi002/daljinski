@@ -129,7 +129,9 @@ enabled: *Settings → Keyboard* (on by default on Ubuntu).
 <details>
 <summary><b>I want to be signed in to my YouTube/Google account</b></summary>
 
-RCLin uses a separate Chrome profile. In the Chrome window that RCLin opens, sign in to your Google account once; it stays signed in.
+RCLin uses a separate Chrome profile, so it isn't signed in at first. On the app's YouTube screen tap **Sign in**:
+Google sign-in opens on the computer, and you type your e-mail and password from the phone. You only do it once;
+it stays signed in. (You can also sign in directly in the Chrome window that RCLin opens.)
 </details>
 
 <details>

@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.BluetoothDisabled
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.Computer
+import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SyncProblem
@@ -61,6 +62,7 @@ fun HomeScreen(
     remote: com.btremote.connection.Remote,
     onOpenFeature: (RemoteFeature) -> Unit,
     onOpenSettings: () -> Unit,
+    onReport: () -> Unit,
     onChooseDevice: () -> Unit,
     onRequestPermission: () -> Unit,
     onEnableBluetooth: () -> Unit,
@@ -73,6 +75,9 @@ fun HomeScreen(
                 actions = {
                     IconButton(onClick = onChooseDevice) {
                         Icon(Icons.Filled.Computer, contentDescription = t("Izaberi računar", "Choose computer"))
+                    }
+                    IconButton(onClick = onReport) {
+                        Icon(Icons.Filled.BugReport, contentDescription = t("Prijavi grešku ili predloži", "Report a bug or suggest"))
                     }
                     IconButton(onClick = onOpenSettings) {
                         Icon(Icons.Filled.Settings, contentDescription = t("Podešavanja", "Settings"))

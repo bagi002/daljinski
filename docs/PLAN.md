@@ -154,6 +154,8 @@ Bluetooth; sa Bluetooth-a svakih 15 s pokuša preći na Wi‑Fi, a na Wi‑Fi-ju
 | `youtube.quality` | – | `{"current","current_label","preferred","available":[{"id","label"}]}` |
 | `youtube.set_quality` | `quality` ("auto" ili id, npr. "hd1080") | isto kao `youtube.quality`; YouTube izbor pamti i za sljedeće videe |
 | `youtube.close` | – | `{"closed":bool}`: zatvara Chrome prozor daljinskog |
+| `youtube.account` | – | `{"signed_in":bool}`: da li je Chrome daljinskog prijavljen na Google (YouTube kolačići; bez pokretanja Chrome-a čita profil) |
+| `youtube.sign_in` | – | `{"url"}`: otvara Google prijavu u običnom prozoru; telefon kuca preko `browser.type` / `browser.key` |
 | `youtube.state` | – | `{"title","video_id","position_s","duration_s","paused","ended","fullscreen","ad","quality"}`, ili `{"video_id":null}` kad video nije otvoren |
 | događaj `youtube.state` | – | šalje se svake ~1 s dok je otvoren video |
 

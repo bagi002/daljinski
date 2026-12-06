@@ -182,6 +182,7 @@ private fun AppNavigation(app: App) {
                     remote = connection,
                     onOpenFeature = { nav.navigate("feature/${it.id}") },
                     onOpenSettings = { nav.navigate("settings") },
+                    onReport = { nav.navigate("report") },
                     onChooseDevice = { nav.navigate("connect") },
                     onRequestPermission = requestPermission,
                     onEnableBluetooth = { enableBtLauncher.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)) },

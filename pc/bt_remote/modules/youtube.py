@@ -13,6 +13,8 @@ from __future__ import annotations
 import asyncio
 import json
 import re
+import sqlite3
+import time
 import urllib.parse
 from typing import Any
 
@@ -21,6 +23,12 @@ from ..module import Module, action
 from ..services.chrome import get_chrome
 
 HOME_URL = "https://www.youtube.com"
+# Google prijava koja se poslije vrati na YouTube.
+SIGN_IN_URL = "https://accounts.google.com/ServiceLogin?service=youtube&passive=true&continue=" + urllib.parse.quote(
+    "https://www.youtube.com/signin?action_handle_signin=true&next=%2F", safe=""
+)
+# Kolačići koje YouTube ima samo kad je neko prijavljen.
+SIGNED_IN_COOKIES = ("LOGIN_INFO", "SID", "__Secure-3PSID")
 VIDEO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
 MAX_QUERY = 200
 
@@ -511,6 +519,48 @@ class YoutubeModule(Module):
     async def close(self) -> dict:
         """Zatvara YouTube na računaru (Chrome prozor daljinskog; obični Chrome se ne dira)."""
         return {"closed": await self.chrome.close_browser()}
+
+    @action("account")
+    async def account(self) -> dict:
+        """Da li je Chrome daljinskog prijavljen na Google nalog (YouTube kolačići)."""
+        if await self.chrome.connect_if_running():
+            res = await self.chrome.page_call("Network.getCookies", {"urls": ["https://www.youtube.com/"]})
+            names = {c.get("name") for c in res.get("cookies", [])}
+            return {"signed_in": any(n in names for n in SIGNED_IN_COOKIES)}
+        return {"signed_in": await asyncio.to_thread(self._signed_in_on_disk)}
+
+    def _signed_in_on_disk(self) -> bool:
+        """Chrome ne radi: pogledaj kolačiće u profilu (imena nisu šifrovana)."""
+        db = self.chrome.profile_dir / "Default" / "Cookies"
+        if not db.is_file():
+            return False
+        # Chrome vrijeme: mikrosekunde od 1601-01-01
+        now = int((time.time() + 11644473600) * 1_000_000)
+        try:
+            con = sqlite3.connect(f"file:{db}?immutable=1", uri=True)
+            try:
+                row = con.execute(
+                    "SELECT 1 FROM cookies WHERE host_key LIKE '%youtube.com' AND name IN (?, ?, ?)"
+                    " AND (expires_utc = 0 OR expires_utc > ?) LIMIT 1",
+                    (*SIGNED_IN_COOKIES, now),
+                ).fetchone()
+            finally:
+                con.close()
+        except sqlite3.Error as e:
+            self.log.debug("ne mogu pročitati kolačiće: %s", e)
+            return False
+        return row is not None
+
+    @action("sign_in")
+    async def sign_in(self) -> dict:
+        """Otvara Google prijavu u Chrome-u daljinskog (običan prozor, da se vidi šta se kuca).
+        Telefon onda kuca preko browser.type; prijava ostaje zapamćena u profilu."""
+        launched = await self.chrome.ensure_running(SIGN_IN_URL)
+        if not launched:
+            await self.chrome.navigate(SIGN_IN_URL)
+        await self.chrome.set_window_state("maximized")
+        await self.chrome.bring_to_front()
+        return {"url": SIGN_IN_URL}
 
     @action("state")
     async def state(self) -> dict:

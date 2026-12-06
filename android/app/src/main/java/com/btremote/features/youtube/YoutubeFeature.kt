@@ -187,6 +187,7 @@ object YoutubeFeature : RemoteFeature {
             },
         ) { padding ->
             Column(Modifier.fillMaxSize().padding(padding)) {
+                GoogleAccountBar(remote)
                 OutlinedTextField(
                     value = query,
                     onValueChange = { new ->
