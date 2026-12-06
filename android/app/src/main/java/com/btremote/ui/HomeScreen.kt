@@ -74,9 +74,11 @@ fun HomeScreen(
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
+            com.btremote.update.AppUpdateBanner()
             when (state) {
                 is ConnectionState.Connected -> {
                     ConnectedBanner(state)
+                    if ("update" in state.modules) com.btremote.update.PcUpdateBanner(remote)
                     if ("volume" in state.modules) {
                         com.btremote.features.volume.QuickVolumeBar(remote, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
                     }

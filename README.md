@@ -14,7 +14,8 @@ Idealno za računar spojen na TV: zavališ se na kauč, na telefonu potražiš v
 | 🌐 **Browser** | Otvori Chrome, pretraži Google, kucaj u polja na stranici sa tastature telefona, Enter, Briši, Tab, nazad |
 | ⏻ **Gašenje** | Ugasi ili restartuj računar, ili **ugasi kasnije** (15 min, 30 min, 1 h… ili koliko hoćeš), sa odbrojavanjem i dugmetom za otkazivanje |
 
-Aplikacija se sama spaja čim je otvoriš. Ako računar nije dostupan, sama se ponovo spoji kad postane dostupan.
+Aplikacija se sama spaja čim je otvoriš. Kad na GitHub-u izađe nova verzija, aplikacija to javi i nudi dugme
+**Preuzmi** (za sebe) i **Ažuriraj** (za servis na računaru), pa ništa ne moraš raditi ručno. Ako računar nije dostupan, sama se ponovo spoji kad postane dostupan.
 
 ---
 
@@ -173,6 +174,9 @@ i dalje rade normalno. Ako ipak želiš staro ponašanje, obriši
   Wi‑Fi se može isključiti u `~/.config/bt-remote/config.toml` (`[wifi] enabled = false`).
 - **Terminal** daje telefonu pun pristup računaru kao tvoj korisnik (isto kao miš i tastatura). Svaki telefon vidi samo
   svoj terminal. Ko ga ne želi, isključi ga u `config.toml`: `disabled_modules = ["terminal"]`.
+- **Ažuriranje sa telefona** preuzima izvorni kod najnovijeg izdanja samo sa GitHub-a ovog projekta i samo ako je
+  novije od trenutnog, pa pokreće njegov `install.sh` (log: `~/.local/share/bt-remote/update.log`).
+  Isključuje se sa `disabled_modules = ["update"]`.
 - Servis radi kao tvoj korisnik, bez `sudo`.
 - Chrome se pokreće sa posebnim profilom, pa tvoj obični Chrome ostaje netaknut.
 

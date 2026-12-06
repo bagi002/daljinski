@@ -133,6 +133,8 @@ Bluetooth; sa Bluetooth-a svakih 15 s pokuša preći na Wi‑Fi, a na Wi‑Fi-ju
 | `terminal.refresh` | – | `{}`: ponovo šalje cijeli ekran |
 | `terminal.close` | – | `{}`: gasi ljusku i sve procese njene sesije |
 | događaj `terminal.screen` | – | `{"seq","full","cols","rows","lines":[[y,[[tekst,fg,bg,flags]...]]...],"history":[...],"cursor":[x,y],"cursor_visible","app_cursor","alternate","title","alive"}`. Ide samo telefonu čiji je terminal. Boje su hex bez `#` (prazno = podrazumijevana), flags: 1 bold, 2 kurziv, 4 podvučeno, 8 obrnuto. Ako `seq` preskoči, telefon traži `terminal.refresh`. |
+| `update.check` | – | `{"current","latest","available","notes","installing"}` (GitHub se pita najviše jednom u 10 min) |
+| `update.install` | – | `{"version","started"}`: pokreće ažuriranje; servis se restartuje, telefon se sam ponovo spoji |
 | `browser.open` | `url` (opciono, podrazumijevano google.com) | `{}` |
 | `browser.search` | `query` | `{}` (otvara Google pretragu) |
 | `browser.type` | `text` | `{"field","focused_now"}`: kuca u polje u fokusu. Ako nijedno nije u fokusu, fokusira prvo vidljivo polje (npr. pretragu) i označi stari tekst da ga novi zamijeni. Bez polja vraća `not_ready`. |

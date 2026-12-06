@@ -13,6 +13,9 @@
     <!-- WifiLock: isključuje štednju energije na Wi-Fi-ju dok je aplikacija otvorena (miš bez trzanja) -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
+    <!-- Ažuriranje aplikacije: preuzeti APK sa GitHub-a otvara se u Android-ovom instaleru -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
     <uses-feature android:name="android.hardware.bluetooth" android:required="true" />
 
     <application

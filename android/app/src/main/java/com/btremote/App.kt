@@ -23,12 +23,15 @@ class App : Application() {
         private set
     lateinit var settings: AppSettings
         private set
+    lateinit var updater: com.btremote.update.AppUpdater
+        private set
 
     private var pendingStop: Job? = null
 
     override fun onCreate() {
         super.onCreate()
         settings = AppSettings(this)
+        updater = com.btremote.update.AppUpdater(this, BuildConfig.VERSION_NAME, appScope)
         bluetooth = AndroidBluetooth(this)
         connection = ConnectionManager(bluetooth, PrefsDeviceStore(this), appScope, BuildConfig.VERSION_NAME)
         holdLowLatencyWifiWhileConnected()
@@ -38,6 +41,7 @@ class App : Application() {
             override fun onStart(owner: LifecycleOwner) {
                 pendingStop?.cancel()
                 connection.start()
+                updater.checkIfDue()
             }
 
             override fun onStop(owner: LifecycleOwner) {
