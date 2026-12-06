@@ -160,7 +160,7 @@ class AppUpdater(private val context: Context, private val currentVersion: Strin
     }
 
     companion object {
-        const val CHECK_EVERY_MS = 6 * 60 * 60 * 1000L
+        const val CHECK_EVERY_MS = 60 * 60 * 1000L
         private const val APK_MIME = "application/vnd.android.package-archive"
         private const val KEY_CHECKED_AT = "checked_at"
         private const val KEY_VERSION = "version"
