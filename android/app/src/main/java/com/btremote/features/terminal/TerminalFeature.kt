@@ -61,6 +61,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -69,6 +70,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
@@ -98,6 +100,8 @@ private val CURSOR = Color(0xFFE0E0E0)
 private const val SENTINEL = " "
 private const val MAX_WRITE = 4000
 
+private fun emptyField() = TextFieldValue(SENTINEL, TextRange(SENTINEL.length))
+
 object TerminalFeature : RemoteFeature {
     override val id = "terminal"
     override val title = "Terminal"
@@ -112,7 +116,9 @@ object TerminalFeature : RemoteFeature {
         var state by remember { mutableStateOf(TerminalStore.state.value) }
         var fontSp by rememberSaveable { mutableStateOf(12f) }
         var size by remember { mutableStateOf<Pair<Int, Int>?>(null) }
-        var field by remember { mutableStateOf(SENTINEL) }
+        // Kursor polja je uvijek na kraju: inače bi prvo slovo otišlo ispred SENTINEL-a,
+        // pa bi se računaru poslao i taj razmak.
+        var field by remember { mutableStateOf(emptyField()) }
         var sent by remember { mutableStateOf(SENTINEL) }
         var ctrl by remember { mutableStateOf(false) }
         var follow by remember { mutableStateOf(true) }
@@ -181,20 +187,24 @@ object TerminalFeature : RemoteFeature {
         }
         fun key(data: String) {
             send(data)
-            field = SENTINEL
+            field = emptyField()
             sent = SENTINEL
         }
-        fun onType(now: String) {
-            if (now == field) return
+        fun onType(value: TextFieldValue) {
+            val now = value.text
+            if (now == field.text) {
+                field = value.copy(selection = TextRange(now.length))
+                return
+            }
             val usedCtrl = ctrl
             val data = terminalTyping(sent, now, usedCtrl)
             if (usedCtrl && data.isNotEmpty()) ctrl = false
             send(data)
             if (!now.startsWith(SENTINEL) || usedCtrl) {
-                field = SENTINEL
+                field = emptyField()
                 sent = SENTINEL
             } else {
-                field = now
+                field = value.copy(selection = TextRange(now.length))
                 sent = now
             }
         }
