@@ -12,6 +12,8 @@ import com.btremote.connection.Remote
  * interfejs, dodan u [FeatureRegistry.all]. Pločica se prikazuje samo ako PC u
  * system.hello prijavi modul [requiredModule].
  */
+enum class FeatureSection { MAIN, DEVELOPER }
+
 interface RemoteFeature {
     /** Jedinstven id, koristi se u navigaciji ("volume"). */
     val id: String
@@ -22,6 +24,8 @@ interface RemoteFeature {
     val accent: Color
     /** Ime modula na PC-u bez kojeg funkcionalnost nema smisla. */
     val requiredModule: String
+    /** Odjeljak početnog ekrana: glavne pločice ili „Developer“ ispod njih. */
+    val section: FeatureSection get() = FeatureSection.MAIN
 
     @Composable
     fun Screen(remote: Remote, onBack: () -> Unit)

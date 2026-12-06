@@ -53,7 +53,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.btremote.connection.ConnectionState
 import com.btremote.features.FeatureRegistry
+import com.btremote.features.FeatureSection
 import com.btremote.features.RemoteFeature
+import com.btremote.ui.components.SectionTitle
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -164,42 +167,57 @@ private fun FeatureGrid(features: List<RemoteFeature>, onOpen: (RemoteFeature) -
         return
     }
     val haptic = LocalHapticFeedback.current
+    val main = features.filter { it.section == FeatureSection.MAIN }
+    val developer = features.filter { it.section == FeatureSection.DEVELOPER }
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
         contentPadding = PaddingValues(16.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        items(features, key = { it.id }) { feature ->
-            Card(
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onOpen(feature)
-                },
-                modifier = Modifier.aspectRatio(1.1f),
-                shape = MaterialTheme.shapes.extraLarge,
-                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-            ) {
-                Box(
-                    Modifier.fillMaxSize().background(
-                        Brush.linearGradient(listOf(feature.accent, feature.accent.copy(alpha = 0.65f))),
-                    ),
-                ) {
-                    Icon(
-                        feature.icon,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.align(Alignment.Center).size(64.dp),
-                    )
-                    Text(
-                        feature.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White,
-                        modifier = Modifier.align(Alignment.BottomStart).padding(16.dp),
-                    )
-                }
+        items(main, key = { it.id }) { feature -> FeatureTile(feature, haptic, onOpen) }
+        if (developer.isNotEmpty()) {
+            item(key = "developer-header", span = { GridItemSpan(maxLineSpan) }) {
+                SectionTitle("Developer", Modifier.padding(top = 8.dp))
             }
+            items(developer, key = { it.id }) { feature -> FeatureTile(feature, haptic, onOpen) }
+        }
+    }
+}
+
+@Composable
+private fun FeatureTile(
+    feature: RemoteFeature,
+    haptic: androidx.compose.ui.hapticfeedback.HapticFeedback,
+    onOpen: (RemoteFeature) -> Unit,
+) {
+    Card(
+        onClick = {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onOpen(feature)
+        },
+        modifier = Modifier.aspectRatio(1.1f),
+        shape = MaterialTheme.shapes.extraLarge,
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+    ) {
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.linearGradient(listOf(feature.accent, feature.accent.copy(alpha = 0.65f))),
+            ),
+        ) {
+            Icon(
+                feature.icon,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.align(Alignment.Center).size(64.dp),
+            )
+            Text(
+                feature.title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = Color.White,
+                modifier = Modifier.align(Alignment.BottomStart).padding(16.dp),
+            )
         }
     }
 }

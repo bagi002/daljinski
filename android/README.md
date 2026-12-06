@@ -30,6 +30,8 @@ Prije nove verzije povećaj `versionCode`/`versionName` u `app/build.gradle.kts`
 1. Novi paket `features/<ime>/` sa objektom koji implementira `RemoteFeature`
    (`id`, `title`, `icon`, `requiredModule`, `Screen(remote, onBack)`).
 2. Dodaj ga u `FeatureRegistry.all`.
+3. Alat za programere (npr. terminal): `override val section = FeatureSection.DEVELOPER`, pa se pločica
+   prikaže u odjeljku „Developer“ ispod glavnih.
 
 Pločica se na početnom ekranu pojavi samo ako PC u `system.hello` prijavi `requiredModule`.
 U ekranu se akcije zovu sa `remote.call("modul.akcija", jsonArgs("arg" to vrijednost))`,

@@ -109,6 +109,7 @@ object TerminalFeature : RemoteFeature {
     override val icon: ImageVector = Icons.Filled.Terminal
     override val accent = Color(0xFF455A64)
     override val requiredModule = "terminal"
+    override val section = com.btremote.features.FeatureSection.DEVELOPER
 
     @Composable
     override fun Screen(remote: Remote, onBack: () -> Unit) {
