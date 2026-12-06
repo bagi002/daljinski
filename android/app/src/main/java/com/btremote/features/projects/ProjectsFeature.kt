@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -63,7 +64,7 @@ import kotlinx.serialization.json.JsonObject
 import java.security.MessageDigest
 
 data class Folder(val path: String, val name: String, val git: Boolean)
-data class Agent(val id: String, val name: String, val available: Boolean, val running: Boolean)
+data class Agent(val id: String, val name: String, val available: Boolean, val running: Boolean, val chat: Boolean = false)
 data class Editor(val id: String, val name: String)
 
 /** Stariji servis ne javlja editore: samo VS Code. */
@@ -99,15 +100,26 @@ object ProjectsFeature : RemoteFeature {
         var project by rememberSaveable { mutableStateOf<String?>(null) }
         var agent by rememberSaveable { mutableStateOf<String?>(null) }
         var agentName by rememberSaveable { mutableStateOf("") }
+        // Agent sa chatom: chat je glavni ekran, terminal rezerva (nazad iz terminala vraća u chat).
+        var agentChat by rememberSaveable { mutableStateOf(false) }
+        var terminal by rememberSaveable { mutableStateOf(false) }
 
         val p = project
         val a = agent
+        fun leaveTerminal() {
+            terminal = false
+            if (!agentChat) agent = null
+        }
         when {
-            p != null && a != null -> {
+            p != null && a != null && agentChat && !terminal -> {
                 BackHandler { agent = null }
+                AgentChatView(remote, a, agentName, p, onBack = { agent = null }, onTerminal = { terminal = true })
+            }
+            p != null && a != null -> {
+                BackHandler { leaveTerminal() }
                 TerminalView(
                     remote,
-                    onBack = { agent = null },
+                    onBack = { leaveTerminal() },
                     sid = agentSid(a, p),
                     title = "$agentName · ${p.substringAfterLast('/')}",
                     openArgs = listOf("cwd" to p, "agent" to a),
@@ -116,12 +128,17 @@ object ProjectsFeature : RemoteFeature {
                         "Agent u ovom folderu se gasi, a razgovor sa njim završava.",
                         "The agent in this folder stops and the conversation with it ends.",
                     ),
-                    onClosed = { agent = null },
+                    onClosed = { leaveTerminal() },
                 )
             }
             p != null -> {
                 BackHandler { project = null }
-                ProjectScreen(remote, p, onBack = { project = null }, onAgent = { id, name -> agentName = name; agent = id })
+                ProjectScreen(remote, p, onBack = { project = null }, onAgent = { id, name, chat, term ->
+                    agentName = name
+                    agentChat = chat
+                    terminal = term || !chat
+                    agent = id
+                })
             }
             browsing -> {
                 BackHandler { browsing = false }
@@ -258,7 +275,7 @@ private fun BrowseScreen(remote: Remote, start: String?, onPath: (String) -> Uni
 }
 
 @Composable
-private fun ProjectScreen(remote: Remote, path: String, onBack: () -> Unit, onAgent: (String, String) -> Unit) {
+private fun ProjectScreen(remote: Remote, path: String, onBack: () -> Unit, onAgent: (id: String, name: String, chat: Boolean, terminal: Boolean) -> Unit) {
     val runner = rememberActionRunner()
     var agents by remember { mutableStateOf<List<Agent>?>(null) }
     var editors by remember { mutableStateOf(DEFAULT_EDITORS) }
@@ -269,7 +286,7 @@ private fun ProjectScreen(remote: Remote, path: String, onBack: () -> Unit, onAg
         try {
             val r = remote.call("projects.agents", jsonArgs("path" to path))
             agents = r.list("agents").map {
-                Agent(it.string("id").orEmpty(), it.string("name").orEmpty(), it.bool("available") == true, it.bool("running") == true)
+                Agent(it.string("id").orEmpty(), it.string("name").orEmpty(), it.bool("available") == true, it.bool("running") == true, it.bool("chat") == true)
             }
             if (r.containsKey("editors")) {
                 editors = r.list("editors").filter { it.bool("available") == true }
@@ -342,7 +359,12 @@ private fun ProjectScreen(remote: Remote, path: String, onBack: () -> Unit, onAg
                 item { Loading() }
             } else {
                 items(list, key = { it.id }) { ag ->
-                    AgentCard(ag, onOpen = { onAgent(ag.id, ag.name) }, onStop = { stop = ag })
+                    AgentCard(
+                        ag,
+                        onOpen = { onAgent(ag.id, ag.name, ag.chat, false) },
+                        onTerminal = { onAgent(ag.id, ag.name, ag.chat, true) },
+                        onStop = { stop = ag },
+                    )
                 }
                 item {
                     Text(
@@ -360,7 +382,7 @@ private fun ProjectScreen(remote: Remote, path: String, onBack: () -> Unit, onAg
 }
 
 @Composable
-private fun AgentCard(agent: Agent, onOpen: () -> Unit, onStop: () -> Unit) {
+private fun AgentCard(agent: Agent, onOpen: () -> Unit, onTerminal: () -> Unit, onStop: () -> Unit) {
     Card(
         onClick = onOpen,
         enabled = agent.available,
@@ -374,12 +396,17 @@ private fun AgentCard(agent: Agent, onOpen: () -> Unit, onStop: () -> Unit) {
                 Text(
                     when {
                         !agent.available -> t("Nije instaliran na računaru", "Not installed on the computer")
+                        agent.chat && agent.running -> t("Chat · u terminalu radi", "Chat · running in terminal")
+                        agent.chat -> t("Dodirni za chat", "Tap to chat")
                         agent.running -> t("Radi · dodirni za nastavak", "Running · tap to continue")
                         else -> t("Dodirni za pokretanje", "Tap to start")
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = if (agent.running) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+            if (agent.chat && agent.available) {
+                IconButton(onClick = onTerminal) { Icon(Icons.Filled.Terminal, contentDescription = t("Terminal", "Terminal")) }
             }
             if (agent.running) {
                 IconButton(onClick = onStop) { Icon(Icons.Filled.Stop, contentDescription = t("Ugasi", "Stop")) }

@@ -215,12 +215,13 @@ class ProjectsModule(Module):
     @action("agents")
     async def agents(self, path: str | None = None) -> dict:
         """Agenti na računaru; sa `path` i da li neki već radi u tom folderu."""
+        from .chat import CHAT_AGENTS
         from .terminal import tmux_session
 
         folder = check_folder(path) if path else None
         out = []
         for k, v in AGENTS.items():
-            item = {"id": k, "name": v, "available": find_agent(k) is not None, "running": False}
+            item = {"id": k, "name": v, "available": find_agent(k) is not None, "running": False, "chat": k in CHAT_AGENTS}
             if folder is not None and shutil.which("tmux"):
                 try:
                     await run(["tmux", "has-session", "-t", tmux_session(k, folder)], timeout=5.0)

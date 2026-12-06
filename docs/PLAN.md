@@ -135,9 +135,14 @@ Bluetooth; sa Bluetooth-a svakih 15 s pokuša preći na Wi‑Fi, a na Wi‑Fi-ju
 | `terminal.close` | opc. `sid` | `{}`: gasi ljusku i sve procese njene sesije (za agenta i tmux sesiju) |
 | `projects.recent` | – | `{"home","folders":[{"path","name","git"}]}`: otvarani sa telefona + VS Code „Open Recent“ |
 | `projects.list` | opc. `path` (unutar home-a) | `{"path","parent","home","git","dirs":[{"name","git"}]}` |
-| `projects.agents` | opc. `path` | `{"agents":[{"id","name","available","running"}],"editors":[{"id","name","available"}]}` |
+| `projects.agents` | opc. `path` | `{"agents":[{"id","name","available","running","chat"}],"editors":[{"id","name","available"}]}` |
 | `projects.open_editor` | `path`, opc. `editor` (`code`, `cursor`) | `{"path","editor"}`: editor na računaru (`projects.open_vscode` = isto sa `code`) |
 | `projects.close_agent` | `agent`, `path` | `{"closed"}`: gasi tmux sesiju agenta |
+| `chat.open` | `agent` (`claude`), `path` | `{"chat","seq","state","approvals","items","session"}`: razgovor sa agentom u folderu (bez terminala); nastavlja raniji |
+| `chat.send` | `agent`, `path`, `text` | `{"chat"}`: poruka agentu (pokrene ga ako ne radi) |
+| `chat.answer` | `agent`, `path`, `request_id`, `allow`, opc. `always` | `{}`: odgovor na zahtjev za odobrenje |
+| `chat.interrupt` / `chat.stop` / `chat.new` / `chat.leave` | `agent`, `path` | prekini odgovor / ugasi agenta / novi razgovor / telefon napustio ekran |
+| događaj `chat.event` | – | `{"chat","seq","state":"idle"|"working","approvals":[{"id","tool","summary","detail","always"}],"item"?}`; stavka: `{"id","kind":"user"|"text"|"tool"|"error"|"info","text"?,"name"?,"summary"?,"status"?,"output"?}`. Preskočen `seq` = telefon ponovo zove `chat.open`. |
 | događaj `terminal.screen` | – | `{"seq","full","cols","rows","lines":[[y,[[tekst,fg,bg,flags]...]]...],"history":[...],"cursor":[x,y],"cursor_visible","app_cursor","alternate","title","alive","sid"}`. Ide samo telefonu čiji je terminal. Boje su hex bez `#` (prazno = podrazumijevana), flags: 1 bold, 2 kurziv, 4 podvučeno, 8 obrnuto. Ako `seq` preskoči, telefon traži `terminal.refresh`. |
 | `update.check` | `force?` | `{"current","latest","available","notes","installing","apk_url"}` (GitHub se pamti 2 min; `apk_url` je APK istog izdanja, za telefon) |
 | događaj `update.available` | – | isti podaci kao `update.check`; računar provjerava GitHub svakih 5 min i javlja kad izađe novo izdanje |
