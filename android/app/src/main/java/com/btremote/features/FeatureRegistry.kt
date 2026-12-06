@@ -3,6 +3,7 @@ package com.btremote.features
 import com.btremote.features.browser.BrowserFeature
 import com.btremote.features.input.InputFeature
 import com.btremote.features.power.PowerFeature
+import com.btremote.features.projects.ProjectsFeature
 import com.btremote.features.terminal.TerminalFeature
 import com.btremote.features.volume.VolumeFeature
 import com.btremote.features.youtube.YoutubeFeature
@@ -14,6 +15,7 @@ object FeatureRegistry {
         VolumeFeature,
         InputFeature,
         TerminalFeature,
+        ProjectsFeature,
         BrowserFeature,
         PowerFeature,
     )

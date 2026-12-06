@@ -108,11 +108,11 @@ async def test_reattach_keeps_shell_and_sends_full_screen(term):
     await mod.open(cols=40, rows=10)
     await mod.write(data="X=ostao\n")
     await asyncio.sleep(0.2)
-    pid = mod.terminals[PHONE].proc.pid
+    pid = mod.terminals[(PHONE, "shell")].proc.pid
     mod.ctx.device_gone(PHONE)
     ev.sent.clear()
     assert await mod.open(cols=40, rows=10) == {"reattached": True}
-    assert mod.terminals[PHONE].proc.pid == pid
+    assert mod.terminals[(PHONE, "shell")].proc.pid == pid
     await mod.write(data="echo $X\n")
     await wait_for(lambda: any(r.startswith("ostao") for r in ev.screen()))
     assert ev.sent[0][1]["full"]
@@ -121,10 +121,10 @@ async def test_reattach_keeps_shell_and_sends_full_screen(term):
 async def test_forgotten_terminal_is_killed(term):
     mod, _ = term
     await mod.open(cols=40, rows=10)
-    proc = mod.terminals[PHONE].proc
-    mod.forget(PHONE)
+    proc = mod.terminals[(PHONE, "shell")].proc
+    mod.forget((PHONE, "shell"))
     await asyncio.wait_for(proc.wait(), 5)
-    assert PHONE not in mod.terminals
+    assert (PHONE, "shell") not in mod.terminals
 
 
 async def test_close_kills_children_too(term, tmp_path):
@@ -148,7 +148,7 @@ async def test_exit_marks_terminal_closed_and_open_starts_new(term):
     with pytest.raises(NotReady):
         await mod.write(data="ls\n")
     assert await mod.open(cols=40, rows=10) == {"reattached": False}
-    assert mod.terminals[PHONE].alive
+    assert mod.terminals[(PHONE, "shell")].alive
 
 
 async def test_other_phone_has_no_access(term):
@@ -213,3 +213,71 @@ def test_history_and_alternate_screen():
     assert not s.alternate and [r.strip() for r in s.display] == ["2", "3", "4"]
     st.feed("\x1b[6n")  # program pita gdje je kursor
     assert replies and replies[-1].startswith("\x1b[")
+
+
+async def test_two_sessions_are_separate(term):
+    mod, ev = term
+    await ready(mod, ev)
+    await mod.open(cols=40, rows=10, sid="druga")
+    assert {k[1] for k in mod.terminals} == {"shell", "druga"}
+    await mod.write(data="echo jedan\n")
+    await wait_for(lambda: any(d.get("sid") == "shell" and "jedan" in str(d["lines"]) for _, d in ev.sent))
+    assert not any(d.get("sid") == "druga" and "jedan" in str(d["lines"]) for _, d in ev.sent)
+    await mod.close(sid="druga")
+    assert (PHONE, "druga") not in mod.terminals and (PHONE, "shell") in mod.terminals
+    with pytest.raises(BadArgs):
+        await mod.open(cols=40, rows=10, sid="Loš SID!")
+
+
+async def test_detach_stops_events(term):
+    mod, ev = term
+    await ready(mod, ev)
+    await mod.detach()
+    before = len(ev.sent)
+    await mod.write(data="echo tiho\n")
+    await asyncio.sleep(0.3)
+    assert len(ev.sent) == before
+    await mod.open(cols=40, rows=10)  # povratak: opet stiže, cijeli ekran
+    await wait_for(lambda: any("tiho" in r for r in ev.screen()))
+
+
+@pytest.mark.skipif(not __import__("shutil").which("tmux"), reason="nema tmux-a")
+async def test_agent_runs_in_tmux_and_survives(term, tmp_path, monkeypatch):
+    from bt_remote.modules import projects
+
+    mod, ev = term
+    folder = tmp_path / "projekat"
+    folder.mkdir()
+    monkeypatch.setattr(projects, "HOME", tmp_path)
+    monkeypatch.setattr(projects, "_data_dir", lambda: tmp_path / "data")
+    # "agent" je obična ljuska koja ispiše gdje je
+    script = tmp_path / "agent.sh"
+    script.write_text("#!/bin/sh\npwd\nexec sleep 300\n")
+    script.chmod(0o755)
+    monkeypatch.setattr(projects, "find_agent", lambda a: str(script))
+    session = term_mod.tmux_session("claude", folder)
+    try:
+        await mod.open(cols=60, rows=10, sid="agent-claude-1", cwd=str(folder), agent="claude")
+        await wait_for(lambda: any(d.get("sid") == "agent-claude-1" and "projekat" in str(d["lines"]) for _, d in ev.sent))
+        # telefon ode: PTY se gasi, tmux sesija (agent) ostaje
+        mod.forget((PHONE, "agent-claude-1"))
+        await asyncio.sleep(0.5)
+        proc = await asyncio.create_subprocess_exec("tmux", "has-session", "-t", session)
+        assert await proc.wait() == 0
+        # ponovo otvoren: zakači se na istu sesiju; close je gasi
+        await mod.open(cols=60, rows=10, sid="agent-claude-1", cwd=str(folder), agent="claude")
+        await mod.close(sid="agent-claude-1")
+        proc = await asyncio.create_subprocess_exec("tmux", "has-session", "-t", session, stderr=asyncio.subprocess.DEVNULL)
+        assert await proc.wait() != 0
+        assert str(folder) in (tmp_path / "data" / "recent-projects.json").read_text()
+    finally:
+        await (await asyncio.create_subprocess_exec("tmux", "kill-session", "-t", session, stderr=asyncio.subprocess.DEVNULL)).wait()
+
+
+async def test_agent_outside_home_refused(term, tmp_path, monkeypatch):
+    from bt_remote.modules import projects
+
+    mod, _ = term
+    monkeypatch.setattr(projects, "HOME", tmp_path / "home")
+    with pytest.raises(BadArgs):
+        await mod.open(cols=40, rows=10, sid="agent-x", cwd="/etc", agent="claude")

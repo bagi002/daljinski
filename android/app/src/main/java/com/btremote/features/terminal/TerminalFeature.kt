@@ -42,6 +42,7 @@ import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -80,18 +81,25 @@ import com.btremote.connection.Remote
 import com.btremote.features.RemoteFeature
 import com.btremote.protocol.RemoteException
 import com.btremote.protocol.jsonArgs
+import com.btremote.protocol.string
 import com.btremote.ui.components.FeatureScaffold
 import com.btremote.ui.components.rememberActionRunner
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-/** Zadnji ekran terminala: ostaje dok se vraćaš na početni ekran i nazad. */
+/** Zadnji ekran svakog terminala (po sid-u): ostaje dok se vraćaš na početni ekran i nazad. */
 object TerminalStore {
-    val state = MutableStateFlow(TermState())
+    private val states = mutableMapOf<String, TermState>()
+    fun get(sid: String): TermState = synchronized(states) { states[sid] ?: TermState() }
+    fun put(sid: String, state: TermState) = synchronized(states) { states[sid] = state }
 }
+
+/** Osnovni terminal (ljuska); ostali (AI agenti) imaju svoj sid. */
+const val SHELL_SID = "shell"
 
 private val TERM_BG = Color(0xFF1E1E1E)
 private val TERM_FG = Color(0xFFD3D7CF)
@@ -112,10 +120,30 @@ object TerminalFeature : RemoteFeature {
     override val section = com.btremote.features.FeatureSection.DEVELOPER
 
     @Composable
-    override fun Screen(remote: Remote, onBack: () -> Unit) {
+    override fun Screen(remote: Remote, onBack: () -> Unit) = TerminalView(remote, onBack)
+}
+
+/**
+ * Ekran jednog terminala na računaru. [sid] razlikuje terminale (ljuska, agent u folderu...),
+ * [openArgs] idu uz terminal.open (npr. cwd i agent).
+ */
+@Composable
+fun TerminalView(
+    remote: Remote,
+    onBack: () -> Unit,
+    sid: String = SHELL_SID,
+    title: String = "Terminal",
+    openArgs: List<Pair<String, Any?>> = emptyList(),
+    closeQuestion: String = t("Zatvoriti terminal?", "Close the terminal?"),
+    closeText: String = t("Ugasiće se ljuska i svi programi pokrenuti u njoj.", "The shell and all programs started in it will be stopped."),
+    onClosed: (() -> Unit)? = null,
+) {
+        // Stariji servis zna samo za jedan terminal: njemu se sid ne šalje.
+        fun args(vararg pairs: Pair<String, Any?>) =
+            jsonArgs(*pairs, *(if (sid == SHELL_SID) emptyArray() else arrayOf("sid" to sid)))
         val runner = rememberActionRunner()
         val scope = rememberCoroutineScope()
-        var state by remember { mutableStateOf(TerminalStore.state.value) }
+        var state by remember(sid) { mutableStateOf(TerminalStore.get(sid)) }
         var fontSp by rememberSaveable { mutableStateOf(12f) }
         var size by remember { mutableStateOf<Pair<Int, Int>?>(null) }
         // Kursor polja je uvijek na kraju: inače bi prvo slovo otišlo ispred SENTINEL-a,
@@ -134,11 +162,11 @@ object TerminalFeature : RemoteFeature {
         // Ekran sa računara
         LaunchedEffect(remote) {
             remote.events.collect { ev ->
-                if (ev.name != "terminal.screen") return@collect
+                if (ev.name != "terminal.screen" || (ev.data.string("sid") ?: SHELL_SID) != sid) return@collect
                 val (next, missed) = applyScreen(state, ev.data)
                 state = next
-                TerminalStore.state.value = next
-                if (missed) launch { runCatching { remote.call("terminal.refresh") } }
+                TerminalStore.put(sid, next)
+                if (missed) launch { runCatching { remote.call("terminal.refresh", args()) } }
             }
         }
 
@@ -147,7 +175,7 @@ object TerminalFeature : RemoteFeature {
         suspend fun open() {
             val (cols, rows) = currentSize ?: return
             try {
-                remote.call("terminal.open", jsonArgs("cols" to cols, "rows" to rows))
+                remote.call("terminal.open", args("cols" to cols, "rows" to rows, *openArgs.toTypedArray()), timeoutMs = 20_000)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -162,7 +190,7 @@ object TerminalFeature : RemoteFeature {
             val s = size ?: return@LaunchedEffect
             delay(250) // tastatura se još otvara/zatvara
             if (lastSent != null && lastSent != s) {
-                runCatching { remote.call("terminal.resize", jsonArgs("cols" to s.first, "rows" to s.second)) }
+                runCatching { remote.call("terminal.resize", args("cols" to s.first, "rows" to s.second)) }
             }
             lastSent = s
         }
@@ -174,7 +202,7 @@ object TerminalFeature : RemoteFeature {
                 val batch = StringBuilder(first)
                 while (batch.length < MAX_WRITE) batch.append(out.tryReceive().getOrNull() ?: break)
                 try {
-                    remote.call("terminal.write", jsonArgs("data" to batch.toString()))
+                    remote.call("terminal.write", args("data" to batch.toString()))
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -215,6 +243,13 @@ object TerminalFeature : RemoteFeature {
             keyboard?.show()
         }
 
+        // Ekran napušten: računar prestaje slati ekran (terminal i dalje radi).
+        DisposableEffect(remote, sid) {
+            onDispose {
+                CoroutineScope(Dispatchers.IO).launch { runCatching { remote.call("terminal.detach", args()) } }
+            }
+        }
+
         // Prati dno dok korisnik ne odskroluje gore.
         LaunchedEffect(listState) {
             snapshotFlow { listState.isScrollInProgress }.collect { scrolling ->
@@ -229,17 +264,17 @@ object TerminalFeature : RemoteFeature {
         if (confirmClose) {
             AlertDialog(
                 onDismissRequest = { confirmClose = false },
-                title = { Text(t("Zatvoriti terminal?", "Close the terminal?")) },
-                text = { Text(t("Ugasiće se ljuska i svi programi pokrenuti u njoj.", "The shell and all programs started in it will be stopped.")) },
+                title = { Text(closeQuestion) },
+                text = { Text(closeText) },
                 confirmButton = {
                     TextButton(onClick = {
                         confirmClose = false
                         scope.launch {
                             try {
-                                remote.call("terminal.close")
+                                remote.call("terminal.close", args())
                                 state = TermState()
-                                TerminalStore.state.value = state
-                                open()
+                                TerminalStore.put(sid, state)
+                                if (onClosed != null) onClosed() else open()
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (e: Exception) {
@@ -349,8 +384,8 @@ object TerminalFeature : RemoteFeature {
         }
     }
 
-    @Composable
-    private fun KeyBar(ctrl: Boolean, onCtrl: () -> Unit, onKey: (String) -> Unit, appCursor: Boolean, onKeyboard: () -> Unit) {
+@Composable
+private fun KeyBar(ctrl: Boolean, onCtrl: () -> Unit, onKey: (String) -> Unit, appCursor: Boolean, onKeyboard: () -> Unit) {
         val pad = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
         @Composable
         fun K(label: String, data: String) {
@@ -388,7 +423,6 @@ object TerminalFeature : RemoteFeature {
             K("⏎", TermKeys.ENTER)
         }
     }
-}
 
 /** Red terminala sa bojama; [cursorX] dobija kursor (obrnute boje). */
 private fun lineText(line: TermLine, cursorX: Int?): AnnotatedString = buildAnnotatedString {

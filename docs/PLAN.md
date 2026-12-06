@@ -127,12 +127,18 @@ Bluetooth; sa Bluetooth-a svakih 15 s pokuša preći na Wi‑Fi, a na Wi‑Fi-ju
 | `input.scroll` | `dy` (koraci, + = dolje), `dx` | `{}` |
 | `input.key` | `key`: ime ili kombinacija (`enter`, `backspace`, `ctrl+c`, `alt+tab`, `super`, `f11`…), `repeat` (1-200) | `{}`: ide u prozor koji je u fokusu |
 | `input.text` | `text` (do 2000 znakova) | `{"typed"}`: ASCII kao tipke, ostalo preko Ctrl+Shift+U |
-| `terminal.open` | `cols`, `rows` | `{"reattached"}`: otvara ljusku ili se vraća u postojeću, pa šalje cijeli ekran |
+| `terminal.open` | `cols`, `rows`, opc. `sid` (podrazumijevano `shell`; `[a-z0-9-]`), `cwd` + `agent` (`claude`/`codex`/`copilot`: agent u tmux sesiji u tom folderu) | `{"reattached"}`: otvara ljusku ili se vraća u postojeću, pa šalje cijeli ekran |
+| `terminal.detach` | opc. `sid` | `{}`: telefon napustio ekran; bez događaja dok ponovo ne pozove `open` |
 | `terminal.write` | `data` (do 8192 znakova; tipke kao u xterm-u, npr. `\r`, `\x03`, `\x1b[A`) | `{}` |
 | `terminal.resize` | `cols` (20-300), `rows` (5-200) | `{}` |
 | `terminal.refresh` | – | `{}`: ponovo šalje cijeli ekran |
-| `terminal.close` | – | `{}`: gasi ljusku i sve procese njene sesije |
-| događaj `terminal.screen` | – | `{"seq","full","cols","rows","lines":[[y,[[tekst,fg,bg,flags]...]]...],"history":[...],"cursor":[x,y],"cursor_visible","app_cursor","alternate","title","alive"}`. Ide samo telefonu čiji je terminal. Boje su hex bez `#` (prazno = podrazumijevana), flags: 1 bold, 2 kurziv, 4 podvučeno, 8 obrnuto. Ako `seq` preskoči, telefon traži `terminal.refresh`. |
+| `terminal.close` | opc. `sid` | `{}`: gasi ljusku i sve procese njene sesije (za agenta i tmux sesiju) |
+| `projects.recent` | – | `{"home","folders":[{"path","name","git"}]}`: otvarani sa telefona + VS Code „Open Recent“ |
+| `projects.list` | opc. `path` (unutar home-a) | `{"path","parent","home","git","dirs":[{"name","git"}]}` |
+| `projects.agents` | opc. `path` | `{"agents":[{"id","name","available","running"}]}` |
+| `projects.open_vscode` | `path` | `{"path"}`: VS Code na računaru |
+| `projects.close_agent` | `agent`, `path` | `{"closed"}`: gasi tmux sesiju agenta |
+| događaj `terminal.screen` | – | `{"seq","full","cols","rows","lines":[[y,[[tekst,fg,bg,flags]...]]...],"history":[...],"cursor":[x,y],"cursor_visible","app_cursor","alternate","title","alive","sid"}`. Ide samo telefonu čiji je terminal. Boje su hex bez `#` (prazno = podrazumijevana), flags: 1 bold, 2 kurziv, 4 podvučeno, 8 obrnuto. Ako `seq` preskoči, telefon traži `terminal.refresh`. |
 | `update.check` | `force?` | `{"current","latest","available","notes","installing","apk_url"}` (GitHub se pamti 2 min; `apk_url` je APK istog izdanja, za telefon) |
 | događaj `update.available` | – | isti podaci kao `update.check`; računar provjerava GitHub svakih 5 min i javlja kad izađe novo izdanje |
 | `feedback.report` | `kind` (bug/improvement/feature), `title`, `description?`, `app_info?` (objekat), `app_log?`, `include_logs?` | `{"created": true, "url", "number"}` ili, bez `gh`, `{"created": false, "url"` (formular), `"saved", "reason"}` |

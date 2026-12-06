@@ -14,8 +14,10 @@ from __future__ import annotations
 
 import asyncio
 import fcntl
+import hashlib
 import os
 import pwd
+import re
 import signal
 import struct
 import termios
@@ -25,8 +27,9 @@ import pyte
 import pyte.modes
 
 from ..context import current_device
-from ..errors import BadArgs, NotReady
+from ..errors import ActionFailed, BadArgs, NotReady
 from ..module import Module, action
+from ..proc import run
 
 MIN_COLS, MAX_COLS = 20, 300
 MIN_ROWS, MAX_ROWS = 5, 200
@@ -188,9 +191,12 @@ def _check_size(cols: int, rows: int) -> None:
 class Terminal:
     """Jedna ljuska u PTY-u i njen ekran."""
 
-    def __init__(self, module: TerminalModule, device: str, cols: int, rows: int):
+    def __init__(self, module: TerminalModule, device: str, cols: int, rows: int, sid: str = "shell", tmux: str | None = None):
         self.module = module
         self.device = device
+        self.sid = sid
+        # Agent radi u tmux sesiji: preživi odlazak telefona i gašenje ovog PTY-a.
+        self.tmux = tmux
         self.screen = TermScreen(cols, rows, self.write)
         self.stream = pyte.ByteStream(self.screen)
         self.proc: asyncio.subprocess.Process | None = None
@@ -201,6 +207,7 @@ class Terminal:
         self._flush: asyncio.TimerHandle | None = None
         self._pending_out = b""
         self._detach_timer: asyncio.TimerHandle | None = None
+        self.hidden = False  # telefon je spojen, ali ne gleda ovaj terminal
         self._wait_task: asyncio.Task[None] | None = None
 
     async def start(self, shell: list[str], cwd: str, env: dict[str, str]) -> None:
@@ -300,9 +307,10 @@ class Terminal:
 
     def flush(self) -> None:
         self._flush = None
-        if self._detach_timer is not None:
+        if self._detach_timer is not None or self.hidden:
             return  # niko ne gleda; pri ponovnom spajanju ide cijeli ekran
         data = self.snapshot()
+        data["sid"] = self.sid
         if not self.module.ctx.emit_to(self.device, "terminal.screen", data):
             # događaj nije stigao u red (telefon ne stiže čitati): sljedeći put cijeli ekran
             self._full = True
@@ -342,9 +350,12 @@ class Terminal:
 
     def detach(self) -> None:
         if self._detach_timer is None:
-            self._detach_timer = asyncio.get_running_loop().call_later(DETACH_KEEP_S, self.module.forget, self.device)
+            self._detach_timer = asyncio.get_running_loop().call_later(
+                DETACH_KEEP_S, self.module.forget, (self.device, self.sid),
+            )
 
     def attach(self) -> None:
+        self.hidden = False
         if self._detach_timer is not None:
             self._detach_timer.cancel()
             self._detach_timer = None
@@ -383,11 +394,14 @@ class Terminal:
 
 
 class TerminalModule(Module):
+    """Terminali po telefonu: "shell" (obična ljuska) i sesije AI agenata u folderu projekta
+    (sid po izboru telefona, npr. "agent-claude-…"), koje rade u tmux-u."""
+
     name = "terminal"
 
     def __init__(self, ctx):
         super().__init__(ctx)
-        self.terminals: dict[str, Terminal] = {}
+        self.terminals: dict[tuple[str, str], Terminal] = {}
 
     async def start(self) -> None:
         self.ctx.device_gone_listeners.append(self._on_device_gone)
@@ -398,75 +412,125 @@ class TerminalModule(Module):
         self.terminals.clear()
 
     def _on_device_gone(self, device: str) -> None:
-        term = self.terminals.get(device)
-        if term is not None:
-            term.detach()
+        for (dev, _), term in self.terminals.items():
+            if dev == device:
+                term.detach()
 
-    def forget(self, device: str) -> None:
-        term = self.terminals.pop(device, None)
+    def forget(self, key: tuple[str, str]) -> None:
+        term = self.terminals.pop(key, None)
         if term is not None:
-            self.log.info("terminal ugašen jer se telefon nije vratio (%s)", device)
+            self.log.info("terminal %s ugašen jer se telefon nije vratio (%s)", key[1], key[0])
             asyncio.get_running_loop().create_task(term.kill())
 
-    def _shell(self) -> tuple[list[str], str, dict[str, str]]:
+    def _env(self) -> tuple[str, str, dict[str, str]]:
         user = pwd.getpwuid(os.getuid())
         shell = os.environ.get("SHELL") or user.pw_shell or "/bin/bash"
         env = dict(os.environ)
         env.update(TERM="xterm-256color", COLORTERM="truecolor", SHELL=shell, HOME=user.pw_dir)
         env.pop("INVOCATION_ID", None)
         env.pop("JOURNAL_STREAM", None)
-        return [shell, "-l"], user.pw_dir, env
+        return shell, user.pw_dir, env
 
-    def _mine(self) -> Terminal:
-        term = self.terminals.get(current_device.get())
+    def _shell(self) -> tuple[list[str], str, dict[str, str]]:
+        shell, home, env = self._env()
+        return [shell, "-l"], home, env
+
+    def _key(self, sid: str) -> tuple[str, str]:
+        if not _SID_RE.match(sid):
+            raise BadArgs("neispravan sid")
+        return current_device.get(), sid
+
+    def _mine(self, sid: str) -> Terminal:
+        term = self.terminals.get(self._key(sid))
         if term is None:
             raise NotReady("terminal nije otvoren")
         return term
 
     @action("open")
-    async def open(self, cols: int, rows: int) -> dict:
-        """Otvara terminal (ili se vraća u već otvoren) i šalje cijeli ekran."""
+    async def open(self, cols: int, rows: int, sid: str = "shell", cwd: str | None = None, agent: str | None = None) -> dict:
+        """Otvara terminal (ili se vraća u već otvoren) i šalje cijeli ekran.
+
+        Sa `agent` (claude, codex, copilot) i `cwd`: AI agent u tom folderu, u tmux sesiji
+        koja radi i dok telefon ne gleda (ponovni open se samo zakači na nju).
+        """
         _check_size(cols, rows)
-        device = current_device.get()
-        term = self.terminals.get(device)
+        key = self._key(sid)
+        term = self.terminals.get(key)
         if term is not None and not term.alive:
             await term.kill()
             term = None
         reattached = term is not None
         if term is None:
-            term = Terminal(self, device, cols, rows)
-            await term.start(*self._shell())
-            self.terminals[device] = term
-            self.log.info("otvoren terminal za %s (%dx%d)", device, cols, rows)
+            if agent is not None:
+                from .projects import agent_command, check_folder, remember_recent
+
+                folder = check_folder(cwd)
+                command = agent_command(agent)
+                session = tmux_session(agent, folder)
+                _, home, env = self._env()
+                cmd = [
+                    "tmux", "new-session", "-A", "-s", session, "-c", str(folder), *command,
+                    ";", "set-option", "-t", session, "status", "off",
+                ]
+                term = Terminal(self, key[0], cols, rows, sid, tmux=session)
+                await term.start(cmd, str(folder), env)
+                remember_recent(folder)
+                self.log.info("agent %s u %s za %s", agent, folder, key[0])
+            else:
+                term = Terminal(self, key[0], cols, rows, sid)
+                await term.start(*self._shell())
+                self.log.info("otvoren terminal za %s (%dx%d)", key[0], cols, rows)
+            self.terminals[key] = term
         term.attach()
         term.resize(cols, rows)
         term.request_full()
         return {"reattached": reattached}
 
     @action("write", quiet=True)
-    async def write(self, data: str) -> None:
+    async def write(self, data: str, sid: str = "shell") -> None:
         """Tekst i tipke (npr. "\\x03" za Ctrl+C) idu ljusci kao da su otkucani."""
         if len(data) > MAX_WRITE:
             raise BadArgs(f"najviše {MAX_WRITE} znakova odjednom")
-        term = self._mine()
+        term = self._mine(sid)
         if not term.alive:
             raise NotReady("terminal je zatvoren")
         term.write(data)
 
     @action("resize", quiet=True)
-    async def resize(self, cols: int, rows: int) -> None:
+    async def resize(self, cols: int, rows: int, sid: str = "shell") -> None:
         _check_size(cols, rows)
-        self._mine().resize(cols, rows)
+        self._mine(sid).resize(cols, rows)
 
     @action("refresh", quiet=True)
-    async def refresh(self) -> None:
+    async def refresh(self, sid: str = "shell") -> None:
         """Ponovo pošalji cijeli ekran (telefon je propustio neki događaj)."""
-        self._mine().request_full()
+        self._mine(sid).request_full()
+
+    @action("detach", quiet=True)
+    async def detach(self, sid: str = "shell") -> None:
+        """Telefon je napustio ekran terminala: bez događaja dok ga opet ne otvori (terminal radi dalje)."""
+        term = self.terminals.get(self._key(sid))
+        if term is not None:
+            term.hidden = True
 
     @action("close")
-    async def close(self) -> None:
-        """Gasi ljusku i sve što je pokrenuto iz nje."""
-        term = self.terminals.pop(current_device.get(), None)
+    async def close(self, sid: str = "shell") -> None:
+        """Gasi ljusku (ili agenta i njegovu tmux sesiju) i sve što je pokrenuto iz nje."""
+        term = self.terminals.pop(self._key(sid), None)
         if term is not None:
             await term.kill()
-            self.log.info("terminal zatvoren sa telefona")
+            if term.tmux:
+                try:
+                    await run(["tmux", "kill-session", "-t", term.tmux], timeout=5.0)
+                except ActionFailed:
+                    pass
+            self.log.info("terminal %s zatvoren sa telefona", sid)
+
+
+_SID_RE = re.compile(r"^[a-z0-9-]{1,64}$")
+
+
+def tmux_session(agent: str, folder) -> str:
+    """Ime tmux sesije: isti agent u istom folderu je uvijek ista sesija."""
+    digest = hashlib.sha1(str(folder).encode()).hexdigest()[:8]
+    return f"rclin-{agent}-{digest}"
