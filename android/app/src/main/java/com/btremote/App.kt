@@ -51,8 +51,8 @@ class App : Application() {
 
     /**
      * Android u štednji energije zadržava Wi-Fi pakete i do nekoliko stotina ms, pa miš
-     * trza, a pokušaj prelaska sa Bluetooth-a na Wi-Fi ne uspije. Dok smo spojeni (bilo
-     * kako), držimo Wi-Fi u režimu niskog kašnjenja (sistem ga ionako poštuje samo dok je
+     * trza, a pokušaj prelaska sa Bluetooth-a na Wi-Fi ne uspije. Dok se spajamo ili smo
+     * spojeni (bilo kako), držimo Wi-Fi u režimu niskog kašnjenja (sistem ga ionako poštuje samo dok je
      * aplikacija u prvom planu).
      */
     private fun holdLowLatencyWifiWhileConnected() {
@@ -66,8 +66,11 @@ class App : Application() {
         val lock = wifi.createWifiLock(mode, "daljinski:niska-latencija").apply { setReferenceCounted(false) }
         appScope.launch {
             connection.state.collect { s ->
-                val connected = s is com.btremote.connection.ConnectionState.Connected
-                runCatching { if (connected) lock.acquire() else if (lock.isHeld) lock.release() }
+                // i dok se tek spajamo: prvi pokušaj ide preko Wi-Fi-ja, a uspavan Wi-Fi ga obori
+                val active = s is com.btremote.connection.ConnectionState.Connected ||
+                    s is com.btremote.connection.ConnectionState.Connecting ||
+                    s is com.btremote.connection.ConnectionState.Waiting
+                runCatching { if (active) lock.acquire() else if (lock.isHeld) lock.release() }
             }
         }
     }
