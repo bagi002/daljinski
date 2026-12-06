@@ -37,11 +37,19 @@ najlakše kroz `RemoteButton`, koji sam prikaže grešku u snackbar-u. Događaji
 
 ## Objava nove verzije na GitHub
 
+Podigni verziju na tri mjesta (`android/app/build.gradle.kts`: `versionCode` i `versionName`,
+`pc/bt_remote/__init__.py`, `pc/pyproject.toml`; uvijek iste), commit, pa:
+
 ```bash
-./gradlew assembleDebug
-cp app/build/outputs/apk/debug/app-debug.apk /tmp/RCLin.apk
-gh release create v<verzija> /tmp/RCLin.apk --title "RCLin <verzija>" --notes "..."
+scripts/release.sh "Šta je novo (markdown)"
 ```
+
+Skripta provjeri da se verzije slažu, napravi APK (i stavi ga na lokalnu mrežu, `deploy.sh`), pošalje kod
+na GitHub, napravi izdanje `v<verzija>` sa `RCLin.apk` i počisti stara privremena izdanja:
+
+- `x.y.0` ostaje zauvijek (npr. v0.10.0, na nju vodi uputstvo za stare verzije);
+- zakrpe `x.y.z` (z > 0) su privremene: brišu se čim izađe novija linija `x.(y+1).0`
+  (npr. v0.10.2 nestaje kad izađe v0.11.0). Briše se samo izdanje; git oznaka ostaje.
 
 Fajl se mora zvati `RCLin.apk`, jer README vodi na
 `releases/latest/download/RCLin.apk`. APK je potpisan debug ključem računara na kojem je napravljen:
