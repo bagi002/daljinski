@@ -3,7 +3,7 @@
 🇬🇧 **English** · 🇷🇸 [Srpski](README.sr.md)
 
 > ⬆️ **Running a version older than 0.10.0** (the app is still called "Daljinski")? It can't update itself:
-> **[update it manually, once](docs/UPDATE-OLD.md#english)**. After that, updates are automatic.
+> **[update it manually to 0.10.0, once](docs/UPDATE-OLD.md#english)**. After that, updates are automatic.
 
 **Control your Ubuntu computer from your Android phone.** The phone talks directly to the computer: over your home Wi‑Fi
 when it's available (faster, e.g. for the mouse) and over Bluetooth when it isn't. No account or server needed, and it works without Wi‑Fi too.

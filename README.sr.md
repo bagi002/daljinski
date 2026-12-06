@@ -3,7 +3,7 @@
 🇬🇧 [English](README.md) · 🇷🇸 **Srpski**
 
 > ⬆️ **Imaš verziju stariju od 0.10.0** (aplikacija se još zove „Daljinski“)? Ona se ne može sama ažurirati:
-> **[ovako ažuriraš ručno, jednom](docs/UPDATE-OLD.md#srpski)**. Poslije toga sve ide samo.
+> **[ovako je jednom ručno ažuriraš na 0.10.0](docs/UPDATE-OLD.md#srpski)**. Poslije toga sve ide samo.
 
 **Upravljaj Ubuntu računarom sa Android telefona.** Telefon razgovara direktno sa računarom: preko kućnog Wi‑Fi-ja kad je
 dostupan (brže, npr. za miša), a preko Bluetooth-a kad nije. Ne treba ti internet nalog ni server, a radi i bez Wi‑Fi-ja.
