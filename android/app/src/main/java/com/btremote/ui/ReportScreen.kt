@@ -57,6 +57,9 @@ import com.btremote.protocol.string
 import com.btremote.ui.components.FeatureScaffold
 import com.btremote.ui.components.SectionTitle
 import com.btremote.update.GITHUB_REPO
+import com.btremote.update.GitHubIssues
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -251,13 +254,33 @@ private suspend fun send(app: App, context: Context, kind: Kind, title: String, 
         if (r.bool("created") == true) {
             return Sent.Issue(url, r.int("number"))
         }
+        // Računar nema gh: gotov opis (sa logovima računara) telefon šalje sam, svojim ključem.
+        val readyTitle = r.string("title")
+        val readyBody = r.string("body")
+        if (GitHubIssues.available && readyTitle != null && readyBody != null) {
+            val labels = (r["labels"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull } ?: listOf(kind.id, "from-app")
+            val (issueUrl, number) = GitHubIssues.create(readyTitle, readyBody, labels)
+            return Sent.Issue(issueUrl, number)
+        }
         open(context, url)
         return Sent.Browser(r.string("reason"))
     }
-    // Bez računara: formular na GitHub-u (bez logova; telefon mora biti prijavljen na GitHub).
     val label = when (kind) { Kind.BUG -> "Bug"; Kind.IMPROVEMENT -> "Poboljšanje"; Kind.FEATURE -> "Nova funkcija" }
-    val body = description + "\n\n---\n_Prijavljeno iz aplikacije RCLin._\n\n" +
-        info.entries.joinToString("\n") { (k, v) -> "- $k: ${(v as JsonPrimitive).content}" }
+    val table = "| | |\n|---|---|\n| Vrsta | $label |\n" +
+        info.entries.joinToString("\n") { (k, v) -> "| $k | ${(v as JsonPrimitive).content.replace("|", "/")} |" }
+    val body = (description.ifBlank { "(bez opisa)" }) + "\n\n---\n_Prijavljeno iz aplikacije RCLin (telefon nije bio spojen na računar)._\n\n" + table
+    // Bez računara: telefon šalje sam svojim ključem (uz log aplikacije ako je uključen).
+    if (GitHubIssues.available) {
+        val withLog = if (logs) {
+            val log = GitHubIssues.redact(withContext(Dispatchers.IO) { AppLog.dump() }.takeLast(40_000)).replace("```", "'''")
+            "$body\n\n<details><summary>Log aplikacije (telefon)</summary>\n\n```text\n$log\n```\n\n</details>"
+        } else {
+            body
+        }
+        val (issueUrl, number) = GitHubIssues.create("[$label] $title", withLog, listOf(kind.id, "from-app"))
+        return Sent.Issue(issueUrl, number)
+    }
+    // Ni računar ni ključ: formular na GitHub-u (bez logova; telefon mora biti prijavljen na GitHub).
     val url = Uri.parse("https://github.com/$GITHUB_REPO/issues/new").buildUpon()
         .appendQueryParameter("title", "[$label] $title")
         .appendQueryParameter("body", body.take(6_000))

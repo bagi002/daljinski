@@ -2,8 +2,9 @@
 
 report -> napravi issue (preko `gh`, ako je na računaru prijavljen na GitHub) sa opisom,
           podacima o telefonu i računaru i, po želji, logovima aplikacije i servisa.
-          Ako `gh` ne radi, vrati link na prazan formular za issue (popunjen naslovom i
-          opisom, bez logova), a cijelu prijavu sačuva u ~/.local/share/bt-remote/reports/.
+          Ako `gh` ne radi, vrati gotov naslov i opis (sa logovima), pa ga telefon pošalje
+          sam svojim ključem; uz to i link na formular (bez logova) ako ni to ne može, a
+          cijelu prijavu sačuva u ~/.local/share/bt-remote/reports/.
 
 Issue je javan, pa se iz logova uklanjaju Bluetooth adrese (ostaju zadnja dva bajta),
 ime računara i korisničko ime.
@@ -40,6 +41,8 @@ PC_LOG_LINES = 300
 # GitHub prima do 65536 znakova u opisu issue-a.
 MAX_BODY = 60_000
 MAX_URL_BODY = 6_000
+# Opis koji se vraća telefonu (poruka sa računara mora ostati ispod ~64 KB).
+FALLBACK_BODY = 40_000
 _MAC_RE = re.compile(r"\b(?:[0-9A-Fa-f]{2}:){4}([0-9A-Fa-f]{2}:[0-9A-Fa-f]{2})\b")
 _ISSUE_URL_RE = re.compile(r"https://github\.com/\S+/issues/(\d+)")
 
@@ -98,7 +101,7 @@ class FeedbackModule(Module):
             parts.append("--- update.log ---\n" + _tail(update_log.read_text(errors="replace"), 4_000))
         return "\n".join(parts)
 
-    def body(self, kind: str, description: str, app_info: dict, app_log: str, pc_log: str) -> str:
+    def body(self, kind: str, description: str, app_info: dict, app_log: str, pc_log: str, limit: int = MAX_BODY) -> str:
         label, _ = KINDS[kind]
         info = [
             ("Vrsta", label),
@@ -108,7 +111,7 @@ class FeedbackModule(Module):
         lines = [description.strip() or "(bez opisa)", "", "---", "_Prijavljeno iz aplikacije RCLin._", ""]
         lines += ["| | |", "|---|---|"] + [f"| {k} | {str(v).replace('|', '/')} |" for k, v in info]
         text = "\n".join(lines)
-        room = MAX_BODY - len(text) - 400
+        room = limit - len(text) - 400
         logs = []
         for title, log in (("Log aplikacije (telefon)", app_log), ("Log servisa (računar)", pc_log)):
             if log.strip():
@@ -151,6 +154,12 @@ class FeedbackModule(Module):
                 "url": f"https://github.com/{self.repo}/issues/new?{query}",
                 "saved": str(saved),
                 "reason": e.message,
+                # Gotov opis sa logovima: telefon ga može sam poslati na GitHub (svojim ključem).
+                "title": full_title,
+                "labels": [gh_label, FROM_APP_LABEL],
+                "body": self.body(
+                    kind, description, app_info or {}, app_log[-MAX_APP_LOG:] if include_logs else "", pc_log, FALLBACK_BODY,
+                ),
             }
         m = _ISSUE_URL_RE.search(url)
         self.log.info("prijava poslana: %s", url)

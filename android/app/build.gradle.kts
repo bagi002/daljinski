@@ -12,8 +12,16 @@ android {
         applicationId = "com.btremote"
         minSdk = 26
         targetSdk = 36
-        versionCode = 26
-        versionName = "0.11.1"
+        versionCode = 27
+        versionName = "0.11.2"
+
+        // Ključ koji smije samo praviti issue-e u repou (prijave iz aplikacije kad računar nema gh).
+        // Ne ide u git: čita se iz ~/.config/rclin/report-token ili RCLIN_REPORT_TOKEN.
+        val reportToken = System.getenv("RCLIN_REPORT_TOKEN")
+            ?: File(System.getProperty("user.home"), ".config/rclin/report-token").takeIf { it.isFile }?.readText()?.trim()
+            ?: ""
+        require(reportToken.all { it.isLetterOrDigit() || it == '_' }) { "neispravan report-token" }
+        buildConfigField("String", "REPORT_TOKEN", "\"$reportToken\"")
     }
 
     buildTypes {

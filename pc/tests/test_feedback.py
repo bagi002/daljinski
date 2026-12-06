@@ -73,6 +73,8 @@ async def test_fallback_link_when_gh_fails(mod):
     r = await m.report("improvement", "Bolje dugme", "opis")
     assert r["created"] is False
     assert r["url"].startswith("https://github.com/bagi002/daljinski/issues/new?")
+    assert r["title"] == "[Poboljšanje] Bolje dugme" and r["labels"] == ["improvement", "from-app"]
+    assert "Log servisa" in r["body"] and len(r["body"]) <= fb.FALLBACK_BODY
     saved = open(r["saved"]).read()
     assert "Bolje dugme" in saved and "Log servisa" in saved
 

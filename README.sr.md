@@ -192,6 +192,8 @@ i dalje rade normalno. Ako ipak želiš staro ponašanje, obriši
   Isključuje se sa `disabled_modules = ["update"]`.
 - Servis radi kao tvoj korisnik, bez `sudo`.
 - Chrome se pokreće sa posebnim profilom, pa tvoj obični Chrome ostaje netaknut.
+- **Prijave iz aplikacije** pravi računar preko svog `gh` naloga. Bez `gh`-a ih aplikacija šalje sama, ključem
+  ugrađenim u APK koji smije samo praviti issue-e u ovom repou (ključ nije u izvornom kodu).
 
 ---
 

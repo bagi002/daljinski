@@ -193,6 +193,8 @@ headphones connected *to* the computer keep working normally. If you want the ol
   Disable it with `disabled_modules = ["update"]`.
 - The service runs as your user, without `sudo`.
 - Chrome runs with a separate profile, so your regular Chrome stays untouched.
+- **Reports from the app** are created by the computer's `gh` login. Without `gh`, the app sends them itself with a
+  key built into the APK that can only create issues in this repository (not stored in the source code).
 
 ---
 
