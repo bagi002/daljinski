@@ -1,37 +1,43 @@
 # 📱 RCLin
 
-**Upravljaj Ubuntu računarom sa Android telefona.** Telefon razgovara direktno sa računarom: preko kućnog Wi‑Fi-ja kad je
-dostupan (brže, npr. za miša), a preko Bluetooth-a kad nije. Ne treba ti internet nalog ni server, a radi i bez Wi‑Fi-ja.
+🇬🇧 **English** · 🇷🇸 [Srpski](README.sr.md)
 
-Idealno za računar spojen na TV: zavališ se na kauč, na telefonu potražiš video, a on se pusti preko cijelog ekrana na računaru.
+> ⬆️ **Running a version older than 0.10.0** (the app is still called "Daljinski")? It can't update itself:
+> **[update it manually, once](docs/UPDATE-OLD.md#english)**. After that, updates are automatic.
 
-| | Šta može |
+**Control your Ubuntu computer from your Android phone.** The phone talks directly to the computer: over your home Wi‑Fi
+when it's available (faster, e.g. for the mouse) and over Bluetooth when it isn't. No account or server needed, and it works without Wi‑Fi too.
+
+Perfect for a computer hooked up to a TV: lean back on the couch, find a video on your phone, and it plays full screen on the computer.
+
+| | What it does |
 |---|---|
-| ▶️ **YouTube** | Pretraga sa telefona (ista lista kao na ekranu računara) ili nalijepljen YouTube link, puštanje preko cijelog ekrana, pauza, premotavanje, klizač, **sljedeći video**, **preskakanje reklame**, **izbor kvaliteta** |
-| 🔊 **Zvuk** | Glasnije, tiše, isključi zvuk, klizač. Do 150% ako je u Ubuntu-u uključeno „Pojačanje iznad 100%“. Dugmad za jačinu zvuka na telefonu mijenjaju zvuk računara (može se isključiti). |
-| 🖱️ **Miš i tastatura** | Telefon kao touchpad (klik, desni klik sa dva prsta, skrolovanje sa dva prsta, prevlačenje) i tastatura za bilo koji program, sa našim slovima i prečicama (Ctrl+C, Alt+Tab, Super…) |
-| 💻 **Terminal** | Terminal računara na telefonu: bash sa bojama, kucanje sa tastature telefona, traka sa Ctrl, Esc, Tab, strelicama i ^C. Radi i vim, htop, nano. Skrolovanje unazad. Ako se veza prekine, terminal te čeka 15 minuta. |
-| 🌐 **Browser** | Otvori Chrome, pretraži Google, kucaj u polja na stranici sa tastature telefona, Enter, Briši, Tab, nazad |
-| ⏻ **Gašenje** | Ugasi ili restartuj računar, ili **ugasi kasnije** (15 min, 30 min, 1 h… ili koliko hoćeš), sa odbrojavanjem i dugmetom za otkazivanje |
+| ▶️ **YouTube** | Search from the phone (the same list as on the computer's screen) or paste a YouTube link, full-screen playback, pause, seek, slider, **next video**, **skip ad**, **choose quality** |
+| 🔊 **Sound** | Louder, quieter, mute, slider. Up to 150% if "Over-Amplification" is enabled in Ubuntu. The phone's volume buttons change the computer's volume (can be turned off). |
+| 🖱️ **Mouse & keyboard** | The phone as a touchpad (click, two-finger right click, two-finger scroll, drag) and a keyboard for any program, with accented letters and shortcuts (Ctrl+C, Alt+Tab, Super…) |
+| 💻 **Terminal** | The computer's terminal on your phone: bash with colors, typing from the phone's keyboard, a key bar with Ctrl, Esc, Tab, arrows and ^C. vim, htop and nano work too. Scrollback. If the connection drops, the terminal waits for you for 15 minutes. |
+| 🌐 **Browser** | Open Chrome, search Google, type into fields on the page from the phone's keyboard, Enter, Delete, Tab, back |
+| ⏻ **Power** | Shut down or restart the computer, or **shut down later** (15 min, 30 min, 1 h… or any time you like), with a countdown and a cancel button |
 
-Aplikacija se sama spaja čim je otvoriš. Kad na GitHub-u izađe nova verzija, aplikacija to javi i nudi dugme
-**Preuzmi** (za sebe) i **Ažuriraj** (za servis na računaru), pa ništa ne moraš raditi ručno. Ako računar nije dostupan, sama se ponovo spoji kad postane dostupan.
+The app connects by itself as soon as you open it, and reconnects on its own when the computer becomes reachable again.
+When a new version comes out on GitHub, the app tells you and offers a **Download** button (for itself) and an **Update** button
+(for the service on the computer), so there's nothing to do by hand.
 
-U **podešavanjima** (zupčanik gore desno) biraš svijetlu ili tamnu temu, jezik (srpski ili engleski),
-da li dugmad za jačinu na telefonu mijenjaju zvuk računara, i ručno provjeravaš ima li nova verzija.
+In **Settings** (the gear at the top right) you pick a light or dark theme, the language (English or Serbian),
+whether the phone's volume buttons control the computer, and you can check for a new version manually.
 
 ---
 
-## 🚀 Instalacija (oko 5 minuta)
+## 🚀 Installation (about 5 minutes)
 
-### Šta ti treba
+### What you need
 
-- **Računar:** Ubuntu **24.04 ili noviji** sa Bluetooth-om (ugrađenim ili USB adapterom) i [Google Chrome](https://www.google.com/chrome/)
-- **Telefon:** Android **8.0 ili noviji**
+- **Computer:** Ubuntu **24.04 or newer** with Bluetooth (built-in or a USB adapter) and [Google Chrome](https://www.google.com/chrome/)
+- **Phone:** Android **8.0 or newer**
 
-### 1. Računar
+### 1. Computer
 
-Otvori Terminal (`Ctrl+Alt+T`) i nalijepi:
+Open a terminal (`Ctrl+Alt+T`) and paste:
 
 ```bash
 sudo apt install -y git python3-venv
@@ -39,32 +45,32 @@ git clone https://github.com/bagi002/daljinski.git ~/daljinski
 ~/daljinski/pc/install/install.sh
 ```
 
-Na kraju te skripta pita **„Upariti telefon sada?“**. Pritisni Enter, pa na telefonu:
+At the end the script asks **"Upariti telefon sada?"** ("Pair a phone now?"). Press Enter, then on the phone:
 
-1. *Podešavanja → Bluetooth → Upari novi uređaj*
-2. Izaberi svoj računar i potvrdi kod
+1. *Settings → Bluetooth → Pair new device*
+2. Pick your computer and confirm the code
 
-Računar prihvata uparivanje sam i pamti tvoj telefon kao jedini koji smije da upravlja njime.
+The computer accepts the pairing by itself and remembers your phone as the only one allowed to control it.
 
-> 💡 Servis se sam pokreće pri svakoj prijavi na računar. Ako hoćeš da radi odmah po paljenju (bez kucanja lozinke), uključi
-> *Settings → System → Users → Automatic Login*.
+> 💡 The service starts by itself every time you log in. If you want it running right after power-on (without typing
+> a password), turn on *Settings → System → Users → Automatic Login*.
 
-### 2. Telefon
+### 2. Phone
 
-1. Na telefonu otvori **[RCLin.apk](https://github.com/bagi002/daljinski/releases/latest/download/RCLin.apk)** i preuzmi ga.
-2. Otvori preuzeti fajl i instaliraj ga. Telefon će pitati da li dozvoljavaš instalaciju iz preglednika: dozvoli.
-3. Otvori **RCLin** i dozvoli Bluetooth. Aplikacija sama pronađe računar sa daljinskim i spoji se (ako ih ima više, izabereš jedan).
+1. On the phone, open **[RCLin.apk](https://github.com/bagi002/daljinski/releases/latest/download/RCLin.apk)** and download it.
+2. Open the downloaded file and install it. The phone will ask whether to allow installing from the browser: allow it.
+3. Open **RCLin** and allow Bluetooth. The app finds the computer running RCLin and connects (if there are several, you pick one).
 
-Gotovo! 🎉
+Done! 🎉
 
 ---
 
-## ❓ Česta pitanja i problemi
+## ❓ FAQ and troubleshooting
 
 <details>
-<summary><b>Moj računar se ne pojavljuje na listi u aplikaciji</b></summary>
+<summary><b>My computer doesn't show up in the app's list</b></summary>
 
-Lista prikazuje samo uparene uređaje. Upari telefon ponovo:
+The list shows only paired devices. Pair the phone again:
 
 ```bash
 ~/.local/share/bt-remote/venv/bin/bt-remote-pair --add-to-config
@@ -73,37 +79,37 @@ systemctl --user restart bt-remote
 </details>
 
 <details>
-<summary><b>Aplikacija stalno piše „Čekam računar“</b></summary>
+<summary><b>The app keeps waiting for the computer</b></summary>
 
-Provjeri da li servis radi:
+Check that the service is running:
 
 ```bash
 systemctl --user status bt-remote
 journalctl --user -u bt-remote -n 30
 ```
 
-Ako u logu piše `odbijena veza ... nije u allowed_devices`, telefon nije na listi dozvoljenih. Upari ga ponovo (vidi iznad)
-ili dodaj njegovu adresu u `allowed_devices` u `~/.config/bt-remote/config.toml` (adrese vidiš sa `bluetoothctl devices Paired`),
-pa `systemctl --user restart bt-remote`.
+If the log says `odbijena veza ... nije u allowed_devices` (connection refused, not in allowed_devices), the phone isn't
+on the allowed list. Pair it again (see above) or add its address to `allowed_devices` in `~/.config/bt-remote/config.toml`
+(see addresses with `bluetoothctl devices Paired`), then `systemctl --user restart bt-remote`.
 </details>
 
 <details>
-<summary><b>Telefon je već bio uparen sa računarom od ranije</b></summary>
+<summary><b>The phone was already paired with the computer before</b></summary>
 
-Onda ne moraš ponovo da uparuješ: kad te skripta pita „Upariti telefon sada?“, odgovori `n`. Skripta pokaže već
-uparene uređaje i pita koji telefon smije da upravlja računarom; upiši njegov broj.
+Then you don't need to pair again: when the script asks "Upariti telefon sada?", answer `n`. The script lists the
+paired devices and asks which phone may control the computer; type its number.
 </details>
 
 <details>
-<summary><b>Gašenje kaže „sistem ne dozvoljava gašenje bez lozinke“</b></summary>
+<summary><b>Shutting down says the system doesn't allow it without a password</b></summary>
 
-Ubuntu traži lozinku za gašenje kad je na računaru prijavljen još neki korisnik. Odjavi drugog korisnika.
+Ubuntu asks for a password to shut down when another user is logged in on the computer. Log the other user out.
 </details>
 
 <details>
-<summary><b>YouTube pretraga ili kontrole prestanu da rade</b></summary>
+<summary><b>YouTube search or controls stop working</b></summary>
 
-YouTube povremeno mijenja svoju stranicu. Ažuriraj RCLin:
+YouTube changes its page from time to time. Update RCLin (from the app, or by hand):
 
 ```bash
 cd ~/daljinski && git pull && ./pc/install/install.sh
@@ -111,92 +117,92 @@ cd ~/daljinski && git pull && ./pc/install/install.sh
 </details>
 
 <details>
-<summary><b>Miš i tastatura ne rade</b></summary>
+<summary><b>Mouse and keyboard don't work</b></summary>
 
-Rade samo u GNOME okruženju (podrazumijevano na Ubuntu-u). Dok ih koristiš, GNOME u gornjoj traci može prikazati
-ikonicu daljinskog upravljanja; nestane minut poslije zadnjeg pokreta. Ako slova č, ć, š, đ, ž ne izlaze, provjeri da je
-uključen IBus: *Settings → Keyboard* (na Ubuntu-u je uključen podrazumijevano).
+They work only in the GNOME desktop (the default on Ubuntu). While you use them, GNOME may show a remote-control icon
+in the top bar; it disappears a minute after the last movement. If accented letters don't come out, check that IBus is
+enabled: *Settings → Keyboard* (on by default on Ubuntu).
 </details>
 
 <details>
-<summary><b>Hoću da budem prijavljen na svoj YouTube/Google nalog</b></summary>
+<summary><b>I want to be signed in to my YouTube/Google account</b></summary>
 
-RCLin koristi poseban Chrome profil. U prozoru Chrome-a koji RCLin otvori prijavi se na svoj Google nalog jednom; prijava ostaje zapamćena.
+RCLin uses a separate Chrome profile. In the Chrome window that RCLin opens, sign in to your Google account once; it stays signed in.
 </details>
 
 <details>
-<summary><b>Aplikacija piše „Spojeno preko Bluetooth-a“ iako sam na Wi‑Fi-ju</b></summary>
+<summary><b>The app says "Connected over Bluetooth" even though I'm on Wi‑Fi</b></summary>
 
-Telefon i računar moraju biti u istoj mreži (isti ruter). Aplikacija sama pokušava preći na Wi‑Fi svakih 15 sekundi.
-Ako imaš uključen firewall (`sudo ufw status`), otvori port: `sudo ufw allow 8766/tcp`.
-Mreže za goste i neki javni Wi‑Fi-jevi ne dozvoljavaju da se uređaji vide, pa tamo ostaje Bluetooth.
+The phone and the computer must be on the same network (same router). The app tries to switch to Wi‑Fi every 15 seconds.
+If you have a firewall enabled (`sudo ufw status`), open the port: `sudo ufw allow 8766/tcp`.
+Guest networks and some public Wi‑Fi networks don't let devices see each other, so it stays on Bluetooth there.
 </details>
 
 <details>
-<summary><b>Miš povremeno trza</b></summary>
+<summary><b>The mouse stutters now and then</b></summary>
 
-Najčešći uzrok je štednja energije na Wi‑Fi kartici računara: kartica „drijema“ i zadržava pakete i po par stotina
-milisekundi (provjera: `iw dev` pa `iw dev <ime> get power_save`). Isključi je za svoju Wi‑Fi mrežu:
+The usual cause is power saving on the computer's Wi‑Fi card: the card "dozes" and holds packets for up to a few hundred
+milliseconds (check: `iw dev`, then `iw dev <name> get power_save`). Turn it off for your Wi‑Fi network:
 
 ```bash
 nmcli connection modify "$(nmcli -g GENERAL.CONNECTION device show "$(nmcli -g DEVICE,TYPE device | grep ':wifi$' | cut -d: -f1 | head -1)")" 802-11-wireless.powersave 2
 nmcli device reapply "$(nmcli -g DEVICE,TYPE device | grep ':wifi$' | cut -d: -f1 | head -1)"
 ```
 
-Računar spojen kablom nema ovaj problem. Na telefonu aplikacija sama isključuje štednju dok je otvorena.
+A computer on a cable doesn't have this problem. On the phone, the app turns off Wi‑Fi power saving by itself while it's open.
 </details>
 
 <details>
-<summary><b>Zašto zvuk sa telefona ne ide na računar?</b></summary>
+<summary><b>Why doesn't the phone's audio play on the computer?</b></summary>
 
-Namjerno je tako. Kad se telefon spoji radi daljinskog, Android bi inače poslao i muziku i pozive na zvučnike računara.
-Instalacija zato isključuje da računar glumi Bluetooth zvučnik za telefone. Zvučnici i slušalice spojeni *na* računar
-i dalje rade normalno. Ako ipak želiš staro ponašanje, obriši
-`~/.config/wireplumber/wireplumber.conf.d/51-daljinski-bez-zvuka-sa-telefona.conf` i pokreni `systemctl --user restart wireplumber`.
+That's on purpose. When the phone connects for the remote, Android would otherwise also send music and calls to the
+computer's speakers. So the installer stops the computer from acting as a Bluetooth speaker for phones. Speakers and
+headphones connected *to* the computer keep working normally. If you want the old behavior back, delete
+`~/.config/wireplumber/wireplumber.conf.d/51-daljinski-bez-zvuka-sa-telefona.conf` and run `systemctl --user restart wireplumber`.
 </details>
 
 <details>
-<summary><b>Kako da ažuriram ili uklonim RCLin?</b></summary>
+<summary><b>How do I update or remove RCLin?</b></summary>
 
-- **Ažuriranje računara:** `cd ~/daljinski && git pull && ./pc/install/install.sh`
-- **Ažuriranje telefona:** preuzmi novi APK sa linka iznad i instaliraj ga preko starog
-- Najlakše: računar svakih 5 minuta provjeri GitHub i javi telefonu kad ima nova verzija, za računar i za aplikaciju. Na početnom ekranu se pojave trake sa dugmadima **Ažuriraj** i **Preuzmi**.
-- **Uklanjanje:** `~/daljinski/pc/install/uninstall.sh --purge`, pa obriši aplikaciju sa telefona
+- **Automatically (version 0.10.0 and newer):** the computer checks GitHub every 5 minutes and tells the phone when there's a new version, for both the computer and the app. Bars with **Update** (computer) and **Download** (phone) buttons appear on the app's home screen.
+- **Older versions:** [manual update guide](docs/UPDATE-OLD.md#english)
+- **By hand, any time:** on the computer `cd ~/daljinski && git pull && ./pc/install/install.sh`; on the phone, download the APK from the link above and install it over the old one
+- **Removing:** `~/daljinski/pc/install/uninstall.sh --purge`, then uninstall the app from the phone
 </details>
 
 ---
 
-## 🔒 Sigurnost
+## 🔒 Security
 
-- Komande primaju samo **upareni** telefoni sa liste `allowed_devices` (uparivanje upiše tvoj telefon tamo automatski).
-  Prazna lista ne pušta nikoga; da smije svaki upareni uređaj, mora se izričito uključiti `allow_all_paired = true`.
-- **Wi‑Fi veza** (port 8766) je šifrovana (TLS). Telefon prvo mora biti uparen i spojen preko Bluetooth-a: tek tada
-  dobije svoj ključ i otisak sertifikata računara. Bez ključa računar odbija vezu (i zatvara je ako se ne prijavi za 10 s),
-  a prima samo adrese iz lokalne mreže. Ključ važi samo dok je telefon na listi `allowed_devices` i uparen: kad ga
-  skloniš sa liste ili rasparis, gubi i Wi‑Fi pristup. Svi novi ključevi: obriši `~/.local/share/bt-remote/wifi/` i
-  restartuj servis (telefoni ih preuzmu sami preko Bluetooth-a).
-  Wi‑Fi se može isključiti u `~/.config/bt-remote/config.toml` (`[wifi] enabled = false`).
-- **Terminal** daje telefonu pun pristup računaru kao tvoj korisnik (isto kao miš i tastatura). Svaki telefon vidi samo
-  svoj terminal. Ko ga ne želi, isključi ga u `config.toml`: `disabled_modules = ["terminal"]`.
-- **Ažuriranje sa telefona** preuzima izvorni kod najnovijeg izdanja samo sa GitHub-a ovog projekta i samo ako je
-  novije od trenutnog, pa pokreće njegov `install.sh` (log: `~/.local/share/bt-remote/update.log`).
-  Isključuje se sa `disabled_modules = ["update"]`.
-- Servis radi kao tvoj korisnik, bez `sudo`.
-- Chrome se pokreće sa posebnim profilom, pa tvoj obični Chrome ostaje netaknut.
+- Commands are accepted only from **paired** phones on the `allowed_devices` list (pairing adds your phone there automatically).
+  An empty list lets nobody in; to allow every paired device, `allow_all_paired = true` must be set explicitly.
+- **The Wi‑Fi connection** (port 8766) is encrypted (TLS). The phone must first be paired and connected over Bluetooth:
+  only then does it get its key and the computer's certificate fingerprint. Without the key the computer refuses the
+  connection (and closes it if the phone doesn't log in within 10 s), and it accepts only local network addresses. The key
+  is valid only while the phone is on `allowed_devices` and paired: remove it from the list or unpair it and it loses
+  Wi‑Fi access too. To issue all-new keys, delete `~/.local/share/bt-remote/wifi/` and restart the service (phones fetch
+  new ones over Bluetooth by themselves). Wi‑Fi can be turned off in `~/.config/bt-remote/config.toml` (`[wifi] enabled = false`).
+- **The terminal** gives the phone full access to the computer as your user (just like the mouse and keyboard). Each phone
+  sees only its own terminal. If you don't want it, disable it in `config.toml`: `disabled_modules = ["terminal"]`.
+- **Updating from the phone** downloads the source of the latest release only from this project's GitHub and only if it's
+  newer than the current one, then runs its `install.sh` (log: `~/.local/share/bt-remote/update.log`).
+  Disable it with `disabled_modules = ["update"]`.
+- The service runs as your user, without `sudo`.
+- Chrome runs with a separate profile, so your regular Chrome stays untouched.
 
 ---
 
-## 🛠️ Za programere
+## 🛠️ For developers
 
 ```
-pc/        PC servis (Python 3.12+, asyncio, BlueZ preko D-Bus-a, Chrome DevTools Protocol)
-android/   Android aplikacija (Kotlin, Jetpack Compose)
-docs/      PLAN.md: arhitektura, protokol, sve akcije
+pc/        PC service (Python 3.12+, asyncio, BlueZ over D-Bus, Chrome DevTools Protocol)
+android/   Android app (Kotlin, Jetpack Compose)
+docs/      PLAN.md: architecture, protocol, all actions
 ```
 
-- Kako radi i protokol (JSON linije preko RFCOMM-a): [docs/PLAN.md](docs/PLAN.md)
-- PC servis, testovi, alat za komandnu liniju i dodavanje modula: [pc/README.md](pc/README.md)
-- Android build i dodavanje novog ekrana: [android/README.md](android/README.md)
+- How it works and the protocol (JSON lines over RFCOMM): [docs/PLAN.md](docs/PLAN.md)
+- PC service, tests, command-line tool and adding modules: [pc/README.md](pc/README.md)
+- Android build and adding a new screen: [android/README.md](android/README.md)
 
-Arhitektura je modularna: nova funkcija je jedan Python fajl u `pc/bt_remote/modules/` i jedan ekran u `android/.../features/`.
-Telefon prikaže pločicu samo za module koje računar prijavi.
+The developer docs are in Serbian. The architecture is modular: a new feature is one Python file in
+`pc/bt_remote/modules/` and one screen in `android/.../features/`. The phone shows a tile only for modules the computer reports.
