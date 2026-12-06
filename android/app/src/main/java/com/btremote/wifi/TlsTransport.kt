@@ -79,7 +79,7 @@ class TlsTransport private constructor(private val socket: SSLSocket) : Transpor
     }
 
     companion object {
-        const val CONNECT_TIMEOUT_MS = 1_500
+        const val CONNECT_TIMEOUT_MS = 3_000 // Wi-Fi telefona koji „drijema“ zna kasniti 2-3 s
         private const val HANDSHAKE_TIMEOUT_MS = 4_000
 
         fun fingerprint(cert: X509Certificate): String =

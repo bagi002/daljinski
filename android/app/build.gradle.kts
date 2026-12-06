@@ -12,8 +12,8 @@ android {
         applicationId = "com.btremote"
         minSdk = 26
         targetSdk = 36
-        versionCode = 15
-        versionName = "0.7.0"
+        versionCode = 16
+        versionName = "0.7.1"
     }
 
     buildTypes {

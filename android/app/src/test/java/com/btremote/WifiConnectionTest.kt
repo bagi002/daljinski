@@ -163,13 +163,31 @@ class WifiConnectionTest {
 
         env.wifiSilent = true
         env.wifiReachable = false
-        advanceTimeBy(ConnectionManager.HEARTBEAT_MS + ConnectionManager.HEARTBEAT_TIMEOUT_MS + 1)
+        val cycle = ConnectionManager.HEARTBEAT_MS + ConnectionManager.HEARTBEAT_TIMEOUT_MS
+        advanceTimeBy(cycle + 1)
+        assertTrue("jedan izgubljen ping ne prekida vezu", (m.state.value as ConnectionState.Connected).wifi)
+        advanceTimeBy(cycle * (ConnectionManager.MAX_MISSED_PINGS - 1))
         assertTrue(m.state.value is ConnectionState.Waiting)
         advanceTimeBy(1001)
         val s = m.state.value as ConnectionState.Connected
         assertFalse(s.wifi)
         assertEquals(1, env.bt.size)
         assertTrue(env.wifiLinks.single().closed)
+    }
+
+    @Test
+    fun slowPingThenRecoveryKeepsWifi() = runTest {
+        val env = WifiEnv()
+        val m = ConnectionManager(env, WifiStore(INFO), backgroundScope, "0.5.0")
+        m.start()
+        runCurrent()
+        env.wifiSilent = true
+        advanceTimeBy(ConnectionManager.HEARTBEAT_MS + ConnectionManager.HEARTBEAT_TIMEOUT_MS + 1)
+        env.wifiSilent = false
+        advanceTimeBy((ConnectionManager.HEARTBEAT_MS + ConnectionManager.HEARTBEAT_TIMEOUT_MS) * 3)
+        assertTrue((m.state.value as ConnectionState.Connected).wifi)
+        assertEquals(1, env.wifiLinks.size)
+        assertTrue(env.bt.isEmpty())
     }
 
     @Test

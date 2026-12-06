@@ -250,13 +250,24 @@ class ConnectionManager(
     }
 
     /** Wi-Fi veza može tiho nestati (telefon izašao iz kuće): provjerava je pingom. */
+    /**
+     * Wi-Fi telefona zna na trenutak zakasniti i po nekoliko sekundi, pa se veza proglasi
+     * mrtvom tek kad računar ne odgovori na MAX_MISSED_PINGS pingova zaredom.
+     * Prekinuta veza se prekida odmah.
+     */
     private suspend fun heartbeat(c: RemoteClient) {
+        var missed = 0
         while (true) {
             delay(HEARTBEAT_MS)
             try {
                 c.call("system.ping", timeoutMs = HEARTBEAT_TIMEOUT_MS)
+                missed = 0
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: RemoteException) {
+                if (e.code == RemoteException.TIMEOUT && ++missed < MAX_MISSED_PINGS) continue
+                c.close()
+                return
             } catch (e: Exception) {
                 c.close()
                 return
@@ -301,6 +312,7 @@ class ConnectionManager(
         const val UNAUTHORIZED = "unauthorized"
         const val HEARTBEAT_MS = 5_000L
         const val HEARTBEAT_TIMEOUT_MS = 4_000L
+        const val MAX_MISSED_PINGS = 2
         const val UPGRADE_INTERVAL_MS = 15_000L
         /** Svaki 4. neuspjeli pokušaj (~1 min) osvježi adrese preko Bluetooth-a. */
         const val REFRESH_EVERY_ATTEMPTS = 4
