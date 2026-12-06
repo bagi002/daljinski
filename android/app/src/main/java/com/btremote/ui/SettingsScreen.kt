@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
@@ -49,7 +50,7 @@ import com.btremote.ui.components.SectionTitle
 
 /** Podešavanja: tema, jezik, dugmad za jačinu, ažuriranja, računar i podaci o aplikaciji. */
 @Composable
-fun SettingsScreen(app: App, onChooseDevice: () -> Unit, onBack: () -> Unit) {
+fun SettingsScreen(app: App, onChooseDevice: () -> Unit, onReport: () -> Unit, onBack: () -> Unit) {
     val settings = app.settings
     val theme by settings.theme.collectAsStateWithLifecycle()
     val dynamicColor by settings.dynamicColor.collectAsStateWithLifecycle()
@@ -138,6 +139,16 @@ fun SettingsScreen(app: App, onChooseDevice: () -> Unit, onBack: () -> Unit) {
                         Text("  " + t("Provjeri sada", "Check now"))
                     }
                 }
+            }
+
+            SectionTitle(t("Prijava i prijedlozi", "Report & suggest"))
+            Info(
+                t("Našao si grešku ili imaš ideju?", "Found a bug or have an idea?"),
+                t("Pošalji je pravo na GitHub, uz logove ako treba.", "Send it straight to GitHub, with logs if needed."),
+            )
+            OutlinedButton(onClick = onReport) {
+                Icon(Icons.Filled.BugReport, contentDescription = null)
+                Text("  " + t("Prijavi grešku ili predloži", "Report a bug or suggest"))
             }
 
             SectionTitle(t("O aplikaciji", "About"))

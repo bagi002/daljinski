@@ -24,6 +24,8 @@ Aplikacija se sama spaja čim je otvoriš. Kad na GitHub-u izađe nova verzija, 
 
 U **podešavanjima** (zupčanik gore desno) biraš svijetlu ili tamnu temu, jezik (srpski ili engleski),
 da li dugmad za jačinu na telefonu mijenjaju zvuk računara, i ručno provjeravaš ima li nova verzija.
+Tu možeš i **prijaviti grešku ili predložiti poboljšanje ili novu funkciju**: postaje issue na GitHub-u
+projekta, uz logove telefona i računara ako želiš (na računaru jednom treba `gh auth login`).
 
 ---
 

@@ -30,12 +30,26 @@ class App : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        AppLog.installCrashHandler(this)
         settings = AppSettings(this)
         updater = com.btremote.update.AppUpdater(this, BuildConfig.VERSION_NAME, appScope)
         bluetooth = AndroidBluetooth(this)
         connection = ConnectionManager(bluetooth, PrefsDeviceStore(this), appScope, BuildConfig.VERSION_NAME)
         holdLowLatencyWifiWhileConnected()
         com.btremote.update.UpdateWatcher(connection, updater, appScope).start()
+        appScope.launch {
+            connection.state.collect { s ->
+                AppLog.add(
+                    "veza: " + when (s) {
+                        is com.btremote.connection.ConnectionState.Connected -> "spojeno (${if (s.wifi) "Wi-Fi" else "Bluetooth"}, servis: ${s.modules.keys.sorted().joinToString(",")})"
+                        is com.btremote.connection.ConnectionState.Connecting -> "spajam se (pokušaj ${s.attempt})"
+                        is com.btremote.connection.ConnectionState.Waiting -> "nije uspjelo, novi pokušaj za ${s.retryInS} s: ${s.error}"
+                        else -> s.javaClass.simpleName
+                    },
+                )
+            }
+        }
+        appScope.launch { connection.wifiProblem.collect { if (it != null) AppLog.add("Wi-Fi: $it") } }
 
         // Veza radi dok je aplikacija u prvom planu, i još 30 s nakon što ode u pozadinu.
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {

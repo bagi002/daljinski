@@ -25,6 +25,8 @@ When a new version comes out on GitHub, the app tells you and offers a **Downloa
 
 In **Settings** (the gear at the top right) you pick a light or dark theme, the language (English or Serbian),
 whether the phone's volume buttons control the computer, and you can check for a new version manually.
+There you can also **report a bug or suggest an improvement or a new feature**: it becomes an issue on this
+GitHub project, with the phone's and the computer's logs if you want (the computer needs `gh auth login` once).
 
 ---
 

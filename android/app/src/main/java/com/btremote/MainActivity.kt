@@ -223,7 +223,15 @@ private fun AppNavigation(app: App) {
                 )
             }
             composable("settings") {
-                com.btremote.ui.SettingsScreen(app, onChooseDevice = { nav.navigate("connect") }, onBack = { nav.popBackStack() })
+                com.btremote.ui.SettingsScreen(
+                    app,
+                    onChooseDevice = { nav.navigate("connect") },
+                    onReport = { nav.navigate("report") },
+                    onBack = { nav.popBackStack() },
+                )
+            }
+            composable("report") {
+                com.btremote.ui.ReportScreen(app) { nav.popBackStack() }
             }
             composable("feature/{id}") { entry ->
                 val feature = FeatureRegistry.byId(entry.arguments?.getString("id").orEmpty())

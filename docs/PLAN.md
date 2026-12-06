@@ -135,6 +135,7 @@ Bluetooth; sa Bluetooth-a svakih 15 s pokuša preći na Wi‑Fi, a na Wi‑Fi-ju
 | događaj `terminal.screen` | – | `{"seq","full","cols","rows","lines":[[y,[[tekst,fg,bg,flags]...]]...],"history":[...],"cursor":[x,y],"cursor_visible","app_cursor","alternate","title","alive"}`. Ide samo telefonu čiji je terminal. Boje su hex bez `#` (prazno = podrazumijevana), flags: 1 bold, 2 kurziv, 4 podvučeno, 8 obrnuto. Ako `seq` preskoči, telefon traži `terminal.refresh`. |
 | `update.check` | `force?` | `{"current","latest","available","notes","installing","apk_url"}` (GitHub se pamti 2 min; `apk_url` je APK istog izdanja, za telefon) |
 | događaj `update.available` | – | isti podaci kao `update.check`; računar provjerava GitHub svakih 5 min i javlja kad izađe novo izdanje |
+| `feedback.report` | `kind` (bug/improvement/feature), `title`, `description?`, `app_info?` (objekat), `app_log?`, `include_logs?` | `{"created": true, "url", "number"}` ili, bez `gh`, `{"created": false, "url"` (formular), `"saved", "reason"}` |
 | `update.install` | – | `{"version","started"}`: pokreće ažuriranje; servis se restartuje, telefon se sam ponovo spoji |
 | `browser.open` | `url` (opciono, podrazumijevano google.com) | `{}` |
 | `browser.search` | `query` | `{}` (otvara Google pretragu) |
