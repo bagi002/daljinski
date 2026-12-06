@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Jednobojna ikonica za Android 13+ (tematske ikonice). Iz ic_launcher_monochrome.svg. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="21" android:translateY="21" android:scaleX="0.611" android:scaleY="0.611">
+        <path android:fillColor="#000000"
+            android:pathData="M35 20 C24 20 17 28 17 40 L17 50 C11 56 7 66 4 76 C10 76 15 73 17 68 C17 76 15 82 12 86 L34 88 C45 88 53 81 53 69 C53 56 47 47 42 41 C44 38 45 34 45 30 C45 24 41 20 35 20 Z" />
+        <path android:fillColor="#000000" android:pathData="M44 29 L55 33.5 L43 38.5 Z" />
+        <path android:fillColor="#000000" android:pathData="M16 93 C16 88 20 85 25 85 C30 85 34 88 34 93 Z" />
+        <path android:fillColor="#000000" android:pathData="M39 93 C39 88 43 85 48 85 C53 85 57 88 57 93 Z" />
+        <group android:rotation="22" android:pivotX="57" android:pivotY="56">
+            <path android:fillColor="#000000"
+                android:pathData="M50.5 38 L62.5 38 A4.5 4.5 0 0 1 67 42.5 L67 69.5 A4.5 4.5 0 0 1 62.5 74 L50.5 74 A4.5 4.5 0 0 1 46 69.5 L46 42.5 A4.5 4.5 0 0 1 50.5 38 Z" />
+        </group>
+        <path android:strokeColor="#000000" android:strokeWidth="3.6" android:pathData="M59 31 A10 10 0 0 1 70 38" />
+        <path android:strokeColor="#000000" android:strokeWidth="3.6" android:pathData="M57 25 A17 17 0 0 1 77 36" />
+        <path android:strokeColor="#000000" android:strokeWidth="3.6" android:pathData="M55 19 A24 24 0 0 1 84 34" />
+        <path android:fillColor="#000000" android:pathData="M62 85 A7 7 0 1 0 76 85 A7 7 0 1 0 62 85 Z" />
+    </group>
+</vector>
