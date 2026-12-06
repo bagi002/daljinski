@@ -97,9 +97,6 @@ fun HomeScreen(
                     val wifiProblem by app.connection.wifiProblem.collectAsStateWithLifecycle()
                     ConnectedBanner(state, if (state.wifi) null else wifiProblem)
                     if ("update" in state.modules) com.btremote.update.PcUpdateBanner(remote)
-                    if ("volume" in state.modules) {
-                        com.btremote.features.volume.QuickVolumeBar(remote, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-                    }
                     FeatureGrid(FeatureRegistry.available(state.modules), onOpenFeature)
                 }
                 ConnectionState.Stopped -> Status(null, t("Pokrećem…", "Starting…"), progress = true)
