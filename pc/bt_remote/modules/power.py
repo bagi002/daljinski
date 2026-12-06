@@ -139,10 +139,10 @@ class PowerModule(Module):
 
     async def _notify(self, text: str, urgent: bool = False) -> None:
         """Obavještenje na ekranu računara (ako ne uspije, nije bitno)."""
-        cmd = ["notify-send", "--app-name=Daljinski", "--icon=system-shutdown"]
+        cmd = ["notify-send", "--app-name=RCLin", "--icon=system-shutdown"]
         if urgent:
             cmd.append("--urgency=critical")
         try:
-            await run([*cmd, "Daljinski", text], timeout=5.0)
+            await run([*cmd, "RCLin", text], timeout=5.0)
         except Exception as e:
             self.log.debug("notify-send nije uspio: %s", e)

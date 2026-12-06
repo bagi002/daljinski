@@ -158,7 +158,7 @@ class UpdateModule(Module):
             [
                 "systemd-run", "--user", "--collect", "--quiet",
                 f"--unit=bt-remote-update-{int(time.time())}",
-                "--description=Daljinski: ažuriranje na " + tag,
+                "--description=RCLin: ažuriranje na " + tag,
                 "/bin/bash", "-c", 'exec bash "$0" > "$1" 2>&1 < /dev/null',
                 str(script), str(log_file),
             ],

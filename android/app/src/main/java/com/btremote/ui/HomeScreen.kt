@@ -67,7 +67,7 @@ fun HomeScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Daljinski") },
+                title = { Text("RCLin") },
                 actions = {
                     IconButton(onClick = onChooseDevice) {
                         Icon(Icons.Filled.Computer, contentDescription = t("Izaberi računar", "Choose computer"))

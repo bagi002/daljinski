@@ -1,4 +1,4 @@
-# Daljinski: Android aplikacija
+# RCLin: Android aplikacija
 
 Kotlin + Jetpack Compose, samo Android (minSdk 26). Spaja se na PC servis (`../pc`)
 preko Bluetooth RFCOMM-a, po UUID-u servisa. Protokol: [../docs/PLAN.md](../docs/PLAN.md), 3.1.
@@ -39,10 +39,12 @@ najlakše kroz `RemoteButton`, koji sam prikaže grešku u snackbar-u. Događaji
 
 ```bash
 ./gradlew assembleDebug
-cp app/build/outputs/apk/debug/app-debug.apk /tmp/Daljinski.apk
-gh release create v<verzija> /tmp/Daljinski.apk --title "Daljinski <verzija>" --notes "..."
+cp app/build/outputs/apk/debug/app-debug.apk /tmp/RCLin.apk
+cp /tmp/RCLin.apk /tmp/Daljinski.apk
+gh release create v<verzija> /tmp/RCLin.apk /tmp/Daljinski.apk --title "RCLin <verzija>" --notes "..."
 ```
 
-Fajl se mora zvati `Daljinski.apk`, jer README vodi na
-`releases/latest/download/Daljinski.apk`. APK je potpisan debug ključem računara na kojem je napravljen:
+Fajl se mora zvati `RCLin.apk`, jer README vodi na
+`releases/latest/download/RCLin.apk`. Isti APK ide i kao `Daljinski.apk`: verzije do 0.9.x
+traže to ime kad se ažuriraju iz aplikacije. APK je potpisan debug ključem računara na kojem je napravljen:
 nova verzija se instalira preko stare samo ako je potpisana istim ključem.

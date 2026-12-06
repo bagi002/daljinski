@@ -32,6 +32,15 @@ class UpdateTest {
     }
 
     @Test
+    fun prefersRclinApk() {
+        val base = "https://github.com/bagi002/daljinski/releases/download/v0.10.0/"
+        val json = """{"tag_name":"v0.10.0","assets":[
+            {"name":"Daljinski.apk","browser_download_url":"${base}Daljinski.apk"},
+            {"name":"RCLin.apk","browser_download_url":"${base}RCLin.apk"}]}"""
+        assertEquals(base + "RCLin.apk", parseRelease(json)!!.apkUrl)
+    }
+
+    @Test
     fun ignoresForeignApkUrlAndBadTag() {
         val foreign = """{"tag_name":"v0.9.0","assets":[{"name":"Daljinski.apk","browser_download_url":"https://zlo.example/Daljinski.apk"}]}"""
         assertNull(parseRelease(foreign)!!.apkUrl)

@@ -14,7 +14,7 @@ from .config import Config, ConfigError
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="bt-remote", description="Daljinski upravljač preko Bluetooth-a")
+    parser = argparse.ArgumentParser(prog="bt-remote", description="RCLin: daljinski upravljač za Linux")
     parser.add_argument("--config", type=Path, help="putanja do config.toml (podrazumijevano ~/.config/bt-remote/config.toml)")
     parser.add_argument("--dev-tcp", action="store_true", help="uključi TCP na 127.0.0.1 (za razvoj i tools/cli.py)")
     parser.add_argument("--tcp-port", type=int, help="port za --dev-tcp (podrazumijevano iz config-a, 8765)")

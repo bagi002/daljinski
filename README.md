@@ -1,4 +1,4 @@
-# 📱 Daljinski
+# 📱 RCLin
 
 **Upravljaj Ubuntu računarom sa Android telefona.** Telefon razgovara direktno sa računarom: preko kućnog Wi‑Fi-ja kad je
 dostupan (brže, npr. za miša), a preko Bluetooth-a kad nije. Ne treba ti internet nalog ni server, a radi i bez Wi‑Fi-ja.
@@ -51,9 +51,9 @@ Računar prihvata uparivanje sam i pamti tvoj telefon kao jedini koji smije da u
 
 ### 2. Telefon
 
-1. Na telefonu otvori **[Daljinski.apk](https://github.com/bagi002/daljinski/releases/latest/download/Daljinski.apk)** i preuzmi ga.
+1. Na telefonu otvori **[RCLin.apk](https://github.com/bagi002/daljinski/releases/latest/download/RCLin.apk)** i preuzmi ga.
 2. Otvori preuzeti fajl i instaliraj ga. Telefon će pitati da li dozvoljavaš instalaciju iz preglednika: dozvoli.
-3. Otvori **Daljinski** i dozvoli Bluetooth. Aplikacija sama pronađe računar sa daljinskim i spoji se (ako ih ima više, izabereš jedan).
+3. Otvori **RCLin** i dozvoli Bluetooth. Aplikacija sama pronađe računar sa daljinskim i spoji se (ako ih ima više, izabereš jedan).
 
 Gotovo! 🎉
 
@@ -103,7 +103,7 @@ Ubuntu traži lozinku za gašenje kad je na računaru prijavljen još neki koris
 <details>
 <summary><b>YouTube pretraga ili kontrole prestanu da rade</b></summary>
 
-YouTube povremeno mijenja svoju stranicu. Ažuriraj daljinski:
+YouTube povremeno mijenja svoju stranicu. Ažuriraj RCLin:
 
 ```bash
 cd ~/daljinski && git pull && ./pc/install/install.sh
@@ -121,7 +121,7 @@ uključen IBus: *Settings → Keyboard* (na Ubuntu-u je uključen podrazumijevan
 <details>
 <summary><b>Hoću da budem prijavljen na svoj YouTube/Google nalog</b></summary>
 
-Daljinski koristi poseban Chrome profil. U prozoru Chrome-a koji daljinski otvori prijavi se na svoj Google nalog jednom; prijava ostaje zapamćena.
+RCLin koristi poseban Chrome profil. U prozoru Chrome-a koji RCLin otvori prijavi se na svoj Google nalog jednom; prijava ostaje zapamćena.
 </details>
 
 <details>
@@ -156,7 +156,7 @@ i dalje rade normalno. Ako ipak želiš staro ponašanje, obriši
 </details>
 
 <details>
-<summary><b>Kako da ažuriram ili uklonim daljinski?</b></summary>
+<summary><b>Kako da ažuriram ili uklonim RCLin?</b></summary>
 
 - **Ažuriranje računara:** `cd ~/daljinski && git pull && ./pc/install/install.sh`
 - **Ažuriranje telefona:** preuzmi novi APK sa linka iznad i instaliraj ga preko starog

@@ -74,7 +74,7 @@ fun SettingsScreen(app: App, onChooseDevice: () -> Unit, onBack: () -> Unit) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 Toggle(
                     t("Boje iz pozadine telefona", "Colors from wallpaper"),
-                    t("Isključeno: plave boje Daljinskog", "Off: Daljinski's own blue colors"),
+                    t("Isključeno: plave boje RCLin-a", "Off: RCLin's own blue colors"),
                     dynamicColor,
                     settings::setDynamicColor,
                 )
@@ -138,7 +138,7 @@ fun SettingsScreen(app: App, onChooseDevice: () -> Unit, onBack: () -> Unit) {
 
             SectionTitle(t("O aplikaciji", "About"))
             Info(
-                "Daljinski ${BuildConfig.VERSION_NAME}",
+                "RCLin ${BuildConfig.VERSION_NAME}",
                 t("Upravljanje računarom sa telefona preko Bluetooth-a i Wi‑Fi-ja.", "Control your computer from your phone over Bluetooth and Wi‑Fi."),
             )
             OutlinedButton(onClick = {

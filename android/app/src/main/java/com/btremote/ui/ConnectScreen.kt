@@ -66,7 +66,7 @@ fun ConnectScreen(
             if (computers.isEmpty()) {
                 item {
                     Text(
-                        t("Nijedan upareni računar nema pokrenut daljinski.", "No paired computer is running Daljinski."),
+                        t("Nijedan upareni računar nema pokrenut RCLin.", "No paired computer is running RCLin."),
                         style = MaterialTheme.typography.bodyLarge,
                         modifier = Modifier.padding(vertical = 8.dp),
                     )
@@ -81,7 +81,7 @@ fun ConnectScreen(
                 item {
                     TextButton(onClick = { showOthers = !showOthers }) {
                         Icon(if (showOthers) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, contentDescription = null)
-                        Text(t("  Ostali upareni uređaji (${others.size}): bez daljinskog", "  Other paired devices (${others.size}): without Daljinski"))
+                        Text(t("  Ostali upareni uređaji (${others.size}): bez RCLin-a", "  Other paired devices (${others.size}): without RCLin"))
                     }
                 }
                 if (showOthers) {
@@ -95,11 +95,11 @@ fun ConnectScreen(
                     Text(t("Računar nije na listi?", "Computer not listed?"), style = MaterialTheme.typography.titleMedium)
                     Text(
                         t(
-                            "1. Na računaru mora raditi daljinski (bt-remote servis).\n" +
+                            "1. Na računaru mora raditi RCLin (bt-remote servis).\n" +
                                 "2. Upari telefon sa računarom u Bluetooth podešavanjima telefona " +
                                 "(na računaru: bt-remote-pair --add-to-config).\n" +
                                 "3. Vrati se ovdje i pritisni Osvježi.",
-                            "1. The computer must be running Daljinski (the bt-remote service).\n" +
+                            "1. The computer must be running RCLin (the bt-remote service).\n" +
                                 "2. Pair the phone with the computer in the phone's Bluetooth settings " +
                                 "(on the computer: bt-remote-pair --add-to-config).\n" +
                                 "3. Come back here and tap Refresh.",

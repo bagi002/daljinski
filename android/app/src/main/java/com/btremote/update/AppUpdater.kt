@@ -24,7 +24,9 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 const val GITHUB_REPO = "bagi002/daljinski"
-const val APK_ASSET = "Daljinski.apk"
+const val APK_ASSET = "RCLin.apk"
+/** Ime APK-a prije RCLin-a; izdanja ga i dalje nose da bi se starije verzije mogle ažurirati. */
+const val LEGACY_APK_ASSET = "Daljinski.apk"
 
 /** Najnovije izdanje sa GitHub-a. */
 data class Release(val version: String, val apkUrl: String?, val notes: String)
@@ -47,9 +49,9 @@ fun parseRelease(json: String): Release? {
     val obj = runCatching { Json.parseToJsonElement(json) as? JsonObject }.getOrNull() ?: return null
     val tag = runCatching { obj["tag_name"]?.jsonPrimitive?.content }.getOrNull() ?: return null
     if (parseVersion(tag) == null) return null
-    val apk = (obj["assets"] as? JsonArray)?.mapNotNull { it as? JsonObject }?.firstOrNull {
-        runCatching { it["name"]?.jsonPrimitive?.content }.getOrNull() == APK_ASSET
-    }
+    val assets = (obj["assets"] as? JsonArray)?.mapNotNull { it as? JsonObject }.orEmpty()
+    fun asset(name: String) = assets.firstOrNull { runCatching { it["name"]?.jsonPrimitive?.content }.getOrNull() == name }
+    val apk = asset(APK_ASSET) ?: asset(LEGACY_APK_ASSET)
     val url = apk?.let { runCatching { it["browser_download_url"]?.jsonPrimitive?.content }.getOrNull() }
         ?.takeIf { it.startsWith("https://github.com/$GITHUB_REPO/") }
     val notes = runCatching { obj["body"]?.jsonPrimitive?.content }.getOrNull().orEmpty()
@@ -136,10 +138,10 @@ class AppUpdater(private val context: Context, private val currentVersion: Strin
         }
         if (_download.value == Download.Running) return
         val dm = context.getSystemService(DownloadManager::class.java)
-        val name = "Daljinski-${release.version}.apk"
+        val name = "RCLin-${release.version}.apk"
         context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)?.listFiles()?.forEach { it.delete() }
         val request = DownloadManager.Request(Uri.parse(url))
-            .setTitle("Daljinski ${release.version}")
+            .setTitle("RCLin ${release.version}")
             .setMimeType(APK_MIME)
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, name)
