@@ -11,7 +11,7 @@ allowed_devices = []
 # Prazna lista sama ne pušta nikoga.
 allow_all_paired = false
 
-# Moduli koje ne želiš (npr. ["power"]). Modul "system" se ne može isključiti.
+# Moduli koje ne želiš (npr. ["power"] ili ["terminal"]). Modul "system" se ne može isključiti.
 disabled_modules = []
 
 # DEBUG, INFO, WARNING, ERROR

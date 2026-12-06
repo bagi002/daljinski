@@ -18,7 +18,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -88,6 +90,8 @@ class ConnectionManager(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     override val events: Flow<Incoming.Event> = client.flatMapLatest { it?.events ?: emptyFlow() }
+
+    override val connections: Flow<Unit> = client.filterNotNull().map { }
 
     override suspend fun call(action: String, args: JsonObject, timeoutMs: Long): JsonObject {
         val c = client.value ?: throw RemoteException(RemoteException.NOT_CONNECTED, "nisi spojen na računar")

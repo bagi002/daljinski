@@ -148,14 +148,16 @@ class Session:
         if not self._closed:
             await self._queue.put(data)
 
-    def send_event(self, data: bytes) -> None:
-        """Događaj: ako je red pun (klijent ne čita), događaj se odbacuje."""
+    def send_event(self, data: bytes) -> bool:
+        """Događaj: ako je red pun (klijent ne čita), događaj se odbacuje (vraća False)."""
         if self._closed or not self.authenticated:
-            return
+            return False
         try:
             self._queue.put_nowait(data)
         except asyncio.QueueFull:
             log.warning("[%s] red za slanje je pun, događaj odbačen", self.peer)
+            return False
+        return True
 
     async def _writer_loop(self) -> None:
         try:
@@ -223,6 +225,15 @@ class Hub:
         msg = event_message(name, data)
         for s in list(self.sessions):
             s.send_event(msg)
+
+    def send_to_device(self, device: str, name: str, data: dict[str, Any]) -> bool:
+        """Događaj samo vezama jednog uređaja. True ako ga je bar jedna primila u red."""
+        msg = event_message(name, data)
+        ok = False
+        for s in list(self.sessions):
+            if s.authenticated and s.device == device:
+                ok = s.send_event(msg) or ok
+        return ok
 
     def client_count(self) -> int:
         """Samo prijavljeni klijenti."""

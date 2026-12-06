@@ -10,6 +10,7 @@ Idealno za računar spojen na TV: zavališ se na kauč, na telefonu potražiš v
 | ▶️ **YouTube** | Pretraga sa telefona (ista lista kao na ekranu računara) ili nalijepljen YouTube link, puštanje preko cijelog ekrana, pauza, premotavanje, klizač, **sljedeći video**, **preskakanje reklame**, **izbor kvaliteta** |
 | 🔊 **Zvuk** | Glasnije, tiše, isključi zvuk, klizač. Do 150% ako je u Ubuntu-u uključeno „Pojačanje iznad 100%“. Dugmad za jačinu zvuka na telefonu mijenjaju zvuk računara (može se isključiti). |
 | 🖱️ **Miš i tastatura** | Telefon kao touchpad (klik, desni klik sa dva prsta, skrolovanje sa dva prsta, prevlačenje) i tastatura za bilo koji program, sa našim slovima i prečicama (Ctrl+C, Alt+Tab, Super…) |
+| 💻 **Terminal** | Terminal računara na telefonu: bash sa bojama, kucanje sa tastature telefona, traka sa Ctrl, Esc, Tab, strelicama i ^C. Radi i vim, htop, nano. Skrolovanje unazad. Ako se veza prekine, terminal te čeka 15 minuta. |
 | 🌐 **Browser** | Otvori Chrome, pretraži Google, kucaj u polja na stranici sa tastature telefona, Enter, Briši, Tab, nazad |
 | ⏻ **Gašenje** | Ugasi ili restartuj računar, ili **ugasi kasnije** (15 min, 30 min, 1 h… ili koliko hoćeš), sa odbrojavanjem i dugmetom za otkazivanje |
 
@@ -170,6 +171,8 @@ i dalje rade normalno. Ako ipak želiš staro ponašanje, obriši
   skloniš sa liste ili rasparis, gubi i Wi‑Fi pristup. Svi novi ključevi: obriši `~/.local/share/bt-remote/wifi/` i
   restartuj servis (telefoni ih preuzmu sami preko Bluetooth-a).
   Wi‑Fi se može isključiti u `~/.config/bt-remote/config.toml` (`[wifi] enabled = false`).
+- **Terminal** daje telefonu pun pristup računaru kao tvoj korisnik (isto kao miš i tastatura). Svaki telefon vidi samo
+  svoj terminal. Ko ga ne želi, isključi ga u `config.toml`: `disabled_modules = ["terminal"]`.
 - Servis radi kao tvoj korisnik, bez `sudo`.
 - Chrome se pokreće sa posebnim profilom, pa tvoj obični Chrome ostaje netaknut.
 

@@ -16,4 +16,7 @@ interface Remote {
 
     /** Događaji sa PC-a (npr. youtube.state). Preživljavaju ponovno spajanje. */
     val events: Flow<Incoming.Event>
+
+    /** Javi se odmah ako je veza tu, i opet pri svakoj novoj vezi (ponovno spajanje, prelazak na Wi-Fi). */
+    val connections: Flow<Unit>
 }

@@ -25,12 +25,19 @@ class Context:
         self.services: dict[str, Any] = {}
         self._emit: Callable[[str, dict[str, Any]], None] | None = None
         self._client_count: Callable[[], int] = lambda: 0
+        self._emit_to: Callable[[str, str, dict[str, Any]], bool] | None = None
         # Pozivaju se sa imenom uređaja kad ostane bez ijedne veze.
         self.device_gone_listeners: list[Callable[[str], None]] = []
 
-    def bind_hub(self, emit: Callable[[str, dict[str, Any]], None], client_count: Callable[[], int]) -> None:
+    def bind_hub(
+        self,
+        emit: Callable[[str, dict[str, Any]], None],
+        client_count: Callable[[], int],
+        emit_to: Callable[[str, str, dict[str, Any]], bool] | None = None,
+    ) -> None:
         self._emit = emit
         self._client_count = client_count
+        self._emit_to = emit_to
 
     def device_gone(self, device: str) -> None:
         for listener in list(self.device_gone_listeners):
@@ -40,6 +47,12 @@ class Context:
         """Šalje događaj svim spojenim klijentima. Ne čeka slanje."""
         if self._emit is not None:
             self._emit(name, data or {})
+
+    def emit_to(self, device: str, name: str, data: dict[str, Any]) -> bool:
+        """Događaj samo jednom uređaju (npr. njegov terminal). False ako nije poslan."""
+        if self._emit_to is None:
+            return False
+        return self._emit_to(device, name, data)
 
     @property
     def client_count(self) -> int:
