@@ -35,18 +35,28 @@ object AppLog {
         }
     }
 
-    /** Sve za prijavu: dnevnik, zadnji pad i logcat. Poziva se van glavne niti. */
+    /** Poruke sistema koje samo zatrpaju log (animacije, prozori). */
+    private val NOISE = Regex("""\b(InsetsSource|InsetsController|ViewRootImpl\w*|ImeTracker|BLASTBufferQueue|HWUI|SurfaceView|VRI\[\w+])\s*:""")
+
+    /** Bez šuma; samo zadnjih [max] redova. */
+    fun cleanLogcat(text: String, max: Int = 300): String =
+        text.lineSequence().filterNot { NOISE.containsMatchIn(it) }.toList().takeLast(max).joinToString("\n")
+
+    /**
+     * Sve za prijavu: logcat, zadnji pad i dnevnik aplikacije. Dnevnik je na kraju jer se
+     * predug log skraćuje sa početka. Poziva se van glavne niti.
+     */
     fun dump(): String = buildString {
-        appendLine("--- dnevnik aplikacije ---")
-        synchronized(this@AppLog) { lines.forEach { appendLine(it) } }
-        crashFile?.takeIf { it.isFile }?.let { appendLine("--- zadnji pad aplikacije ---").appendLine(it.readText().take(8_000)) }
         appendLine("--- logcat ---")
-        append(
+        appendLine(
             runCatching {
-                val p = ProcessBuilder("logcat", "-d", "-t", "300", "--pid", Process.myPid().toString())
+                val p = ProcessBuilder("logcat", "-d", "-t", "3000", "--pid", Process.myPid().toString())
                     .redirectErrorStream(true).start()
-                p.inputStream.bufferedReader().use { it.readText() }.also { p.waitFor() }
+                cleanLogcat(p.inputStream.bufferedReader().use { it.readText() }.also { p.waitFor() })
             }.getOrElse { "(logcat: ${it.message})" },
         )
+        crashFile?.takeIf { it.isFile }?.let { appendLine("--- zadnji pad aplikacije ---").appendLine(it.readText().take(8_000)) }
+        appendLine("--- dnevnik aplikacije ---")
+        synchronized(this@AppLog) { lines.forEach { appendLine(it) } }
     }
 }

@@ -2,8 +2,8 @@
 
 recent       -> nedavni folderi (iz VS Code-a i oni otvoreni sa telefona)
 list         -> podfolderi jednog foldera (samo unutar home foldera)
-open_vscode  -> otvori folder u VS Code-u na računaru
-agents       -> koji AI agenti (Claude Code, Codex, Copilot) postoje na računaru
+open_editor  -> otvori folder u VS Code-u ili Cursor-u na računaru (open_vscode: stari naziv)
+agents       -> koji AI agenti (Claude Code, Codex, Copilot, Cursor) i editori postoje na računaru
 
 Sam agent se pokreće kao terminal (terminal.open sa agent i cwd), u tmux sesiji.
 """
@@ -33,6 +33,11 @@ AGENTS = {
     "claude": "Claude Code",
     "codex": "Codex",
     "copilot": "GitHub Copilot",
+    "cursor": "Cursor Agent",
+}
+EDITORS = {
+    "code": "VS Code",
+    "cursor": "Cursor",
 }
 
 
@@ -58,7 +63,16 @@ def find_agent(agent: str) -> str | None:
         return shutil.which("codex") or _newest(".vscode/extensions/openai.chatgpt-*/bin/linux-x86_64/codex")
     if agent == "copilot":
         return shutil.which("copilot")
+    if agent == "cursor":
+        return shutil.which("cursor-agent") or (str(HOME / ".local/bin/cursor-agent") if os.access(HOME / ".local/bin/cursor-agent", os.X_OK) else None)
     return None
+
+
+# Kad agent izađe sa greškom, poruka ostaje na ekranu dok se ne pritisne Enter
+# (inače telefon vidi samo „terminal je zatvoren“).
+_KEEP_ERROR = (
+    '"$@"; s=$?; [ "$s" -eq 0 ] || { printf "\\n[%s je izašao sa greškom %s. Pritisni Enter.]\\n" "$0" "$s"; read _; }; exit "$s"'
+)
 
 
 def agent_command(agent: str) -> list[str]:
@@ -67,7 +81,12 @@ def agent_command(agent: str) -> list[str]:
     path = find_agent(agent)
     if path is None:
         raise NotReady(f"{AGENTS[agent]} nije instaliran na računaru")
-    return [str(path)]
+    command = [str(path)]
+    if agent == "codex" and "/.vscode/extensions/" in str(path):
+        # Codex iz VS Code ekstenzije ne može sam pokrenuti pozadinski server
+        # („this CLI has no complete local package“), pa radi bez njega.
+        command.append("--no-daemon")
+    return ["sh", "-c", _KEEP_ERROR, AGENTS[agent], *command]
 
 
 def check_folder(path: str | None) -> Path:
@@ -209,21 +228,28 @@ class ProjectsModule(Module):
                 except ActionFailed:
                     pass
             out.append(item)
-        return {"agents": out}
+        editors = [{"id": k, "name": v, "available": shutil.which(k) is not None} for k, v in EDITORS.items()]
+        return {"agents": out, "editors": editors}
 
     @action("open_vscode")
     async def open_vscode(self, path: str) -> dict:
+        return await self.open_editor(path, "code")
+
+    @action("open_editor")
+    async def open_editor(self, path: str, editor: str = "code") -> dict:
+        if editor not in EDITORS:
+            raise BadArgs(f"nepoznat editor '{editor}' (dozvoljeno: {', '.join(EDITORS)})")
         folder = check_folder(path)
-        code = shutil.which("code")
-        if code is None:
-            raise NotReady("VS Code nije instaliran (komanda 'code')")
-        # Kao zaseban systemd posao: restart ovog servisa ne gasi VS Code.
+        program = shutil.which(editor)
+        if program is None:
+            raise NotReady(f"{EDITORS[editor]} nije instaliran (komanda '{editor}')")
+        # Kao zaseban systemd posao: restart ovog servisa ne gasi editor.
         await run(
-            ["systemd-run", "--user", "--collect", "--quiet", f"--unit=rclin-code-{int(time.time() * 1000)}", code, str(folder)],
+            ["systemd-run", "--user", "--collect", "--quiet", f"--unit=rclin-{editor}-{int(time.time() * 1000)}", program, str(folder)],
             timeout=20.0,
         )
         remember_recent(folder)
-        return {"path": str(folder)}
+        return {"path": str(folder), "editor": editor}
 
     @action("close_agent")
     async def close_agent(self, agent: str, path: str) -> dict:

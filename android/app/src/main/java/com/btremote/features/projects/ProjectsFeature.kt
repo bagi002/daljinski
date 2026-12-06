@@ -64,6 +64,10 @@ import java.security.MessageDigest
 
 data class Folder(val path: String, val name: String, val git: Boolean)
 data class Agent(val id: String, val name: String, val available: Boolean, val running: Boolean)
+data class Editor(val id: String, val name: String)
+
+/** Stariji servis ne javlja editore: samo VS Code. */
+private val DEFAULT_EDITORS = listOf(Editor("code", "VS Code"))
 
 /** Terminal agenta u folderu; isti folder i agent = isti sid (i ista tmux sesija na računaru). */
 fun agentSid(agent: String, path: String): String {
@@ -257,13 +261,19 @@ private fun BrowseScreen(remote: Remote, start: String?, onPath: (String) -> Uni
 private fun ProjectScreen(remote: Remote, path: String, onBack: () -> Unit, onAgent: (String, String) -> Unit) {
     val runner = rememberActionRunner()
     var agents by remember { mutableStateOf<List<Agent>?>(null) }
+    var editors by remember { mutableStateOf(DEFAULT_EDITORS) }
     var reload by remember { mutableStateOf(0) }
     var stop by remember { mutableStateOf<Agent?>(null) }
 
     LaunchedEffect(remote, path, reload) {
         try {
-            agents = remote.call("projects.agents", jsonArgs("path" to path)).list("agents").map {
+            val r = remote.call("projects.agents", jsonArgs("path" to path))
+            agents = r.list("agents").map {
                 Agent(it.string("id").orEmpty(), it.string("name").orEmpty(), it.bool("available") == true, it.bool("running") == true)
+            }
+            if (r.containsKey("editors")) {
+                editors = r.list("editors").filter { it.bool("available") == true }
+                    .map { Editor(it.string("id").orEmpty(), it.string("name").orEmpty()) }
             }
         } catch (e: CancellationException) {
             throw e
@@ -300,19 +310,23 @@ private fun ProjectScreen(remote: Remote, path: String, onBack: () -> Unit, onAg
             item {
                 Text(path, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            item {
+            items(editors, key = { "editor-" + it.id }) { ed ->
                 OutlinedButton(
                     onClick = {
                         runner.run {
-                            remote.call("projects.open_vscode", jsonArgs("path" to path), timeoutMs = 30_000)
-                            runner.showError(t("Otvoreno u VS Code-u na računaru", "Opened in VS Code on the computer"))
+                            if (ed.id == "code") {
+                                remote.call("projects.open_vscode", jsonArgs("path" to path), timeoutMs = 30_000)
+                            } else {
+                                remote.call("projects.open_editor", jsonArgs("path" to path, "editor" to ed.id), timeoutMs = 30_000)
+                            }
+                            runner.showError(t("Otvoreno u: ${ed.name}", "Opened in ${ed.name}"))
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Icon(Icons.Filled.Code, contentDescription = null)
                     Spacer(Modifier.size(8.dp))
-                    Text(t("Otvori u VS Code-u", "Open in VS Code"))
+                    Text(t("Otvori u: ${ed.name}", "Open in ${ed.name}"))
                 }
             }
             item {

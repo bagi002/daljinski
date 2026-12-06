@@ -76,3 +76,42 @@ def test_agent_command(monkeypatch):
         projects.agent_command("codex")
     with pytest.raises(BadArgs):
         projects.agent_command("rm")
+
+
+def test_agent_command_codex_from_vscode(monkeypatch):
+    monkeypatch.setattr(projects, "find_agent", lambda a: "/home/x/.vscode/extensions/openai.chatgpt-1/bin/linux-x86_64/codex")
+    cmd = projects.agent_command("codex")
+    assert cmd[:2] == ["sh", "-c"] and cmd[-2:] == ["/home/x/.vscode/extensions/openai.chatgpt-1/bin/linux-x86_64/codex", "--no-daemon"]
+    monkeypatch.setattr(projects, "find_agent", lambda a: "/usr/bin/codex")
+    assert projects.agent_command("codex")[-1] == "/usr/bin/codex"
+
+
+def test_agent_error_stays_visible(tmp_path):
+    import subprocess
+
+    cmd = projects._KEEP_ERROR
+    out = subprocess.run(["sh", "-c", cmd, "Codex", "sh", "-c", "echo pukao; exit 3"], input="\n", capture_output=True, text=True)
+    assert out.returncode == 3
+    assert "pukao" in out.stdout and "Codex je izašao sa greškom 3" in out.stdout
+    ok = subprocess.run(["sh", "-c", cmd, "Codex", "true"], capture_output=True, text=True)
+    assert ok.returncode == 0 and ok.stdout == ""
+
+
+async def test_open_editor_checks(home, monkeypatch):
+    calls = []
+
+    async def fake_run(cmd, timeout=0):
+        calls.append(cmd)
+        return ""
+
+    monkeypatch.setattr(projects, "run", fake_run)
+    monkeypatch.setattr(projects.shutil, "which", lambda name: f"/usr/bin/{name}" if name == "cursor" else None)
+    r = await mod().open_editor(str(home / "kod" / "app"), "cursor")
+    assert r["editor"] == "cursor" and calls[0][-2:] == ["/usr/bin/cursor", str(home / "kod" / "app")]
+    with pytest.raises(NotReady):
+        await mod().open_vscode(str(home / "kod" / "app"))
+    with pytest.raises(BadArgs):
+        await mod().open_editor(str(home / "kod"), "vim")
+    agents = await mod().agents()
+    assert {e["id"]: e["available"] for e in agents["editors"]} == {"code": False, "cursor": True}
+    assert [a["id"] for a in agents["agents"]] == ["claude", "codex", "copilot", "cursor"]
