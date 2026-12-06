@@ -1,5 +1,6 @@
 package com.btremote.features.volume
 
+import com.btremote.i18n.t
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,7 +48,7 @@ import com.btremote.ui.components.rememberActionRunner
 
 object VolumeFeature : RemoteFeature {
     override val id = "volume"
-    override val title = "Zvuk"
+    override val title: String get() = t("Zvuk", "Sound")
     override val icon: ImageVector = Icons.AutoMirrored.Filled.VolumeUp
     override val accent = Color(0xFF2E9E5B)
     override val requiredModule = "volume"
@@ -92,9 +93,9 @@ object VolumeFeature : RemoteFeature {
                             fontWeight = FontWeight.Bold,
                         )
                         if (v?.muted == true) {
-                            Text("isključen", color = MaterialTheme.colorScheme.error)
+                            Text(t("isključen", "muted"), color = MaterialTheme.colorScheme.error)
                         } else if (boosted) {
-                            Text("pojačano", color = BOOST_COLOR)
+                            Text(t("pojačano", "boosted"), color = BOOST_COLOR)
                         }
                     }
                 }
@@ -118,7 +119,7 @@ object VolumeFeature : RemoteFeature {
                 )
                 if (max > 100f) {
                     Text(
-                        "Pojačanje do ${max.toInt()}% je uključeno na računaru. Iznad 100% zvuk može krčati.",
+                        t("Pojačanje do ${max.toInt()}% je uključeno na računaru. Iznad 100% zvuk može krčati.", "Boost up to ${max.toInt()}% is enabled on the computer. Above 100% the sound may distort."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -129,19 +130,19 @@ object VolumeFeature : RemoteFeature {
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    RemoteIconButton(Icons.Filled.Remove, "Tiše", { VolumeStore.down(remote) }, size = 80.dp)
+                    RemoteIconButton(Icons.Filled.Remove, t("Tiše", "Quieter"), { VolumeStore.down(remote) }, size = 80.dp)
                     RemoteIconButton(
                         if (v?.muted == true) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
-                        if (v?.muted == true) "Uključi zvuk" else "Isključi zvuk",
+                        if (v?.muted == true) t("Uključi zvuk", "Unmute") else t("Isključi zvuk", "Mute"),
                         { VolumeStore.toggleMute(remote) },
                         size = 64.dp,
                     )
-                    RemoteIconButton(Icons.Filled.Add, "Glasnije", { VolumeStore.up(remote) }, size = 80.dp, primary = true)
+                    RemoteIconButton(Icons.Filled.Add, t("Glasnije", "Louder"), { VolumeStore.up(remote) }, size = 80.dp, primary = true)
                 }
                 Spacer(Modifier.height(32.dp))
                 ListItem(
-                    headlineContent = { Text("Dugmad za jačinu na telefonu") },
-                    supportingContent = { Text("Dok je aplikacija otvorena, mijenjaju zvuk računara") },
+                    headlineContent = { Text(t("Dugmad za jačinu na telefonu", "Phone volume buttons")) },
+                    supportingContent = { Text(t("Dok je aplikacija otvorena, mijenjaju zvuk računara", "While the app is open, they change the computer's volume")) },
                     trailingContent = { Switch(checked = hwKeys, onCheckedChange = settings::setHardwareVolumeKeys) },
                 )
             }

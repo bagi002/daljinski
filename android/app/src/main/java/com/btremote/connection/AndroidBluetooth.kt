@@ -1,5 +1,6 @@
 package com.btremote.connection
 
+import com.btremote.i18n.t
 import android.Manifest
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
@@ -52,12 +53,12 @@ class AndroidBluetooth(private val context: Context) : BluetoothEnv {
     override fun onWifi(): Boolean = wifiNetwork() != null
 
     override suspend fun connectWifi(host: String, port: Int, certSha256: String): Transport {
-        val network = wifiNetwork() ?: throw IOException("telefon nije na Wi-Fi mreži")
+        val network = wifiNetwork() ?: throw IOException(t("telefon nije na Wi-Fi mreži", "the phone is not on Wi-Fi"))
         return TlsTransport.connect(host, port, certSha256, network.socketFactory)
     }
 
     override suspend fun connect(address: String): Transport {
-        val a = adapter ?: throw IOException("telefon nema Bluetooth")
+        val a = adapter ?: throw IOException(t("telefon nema Bluetooth", "the phone has no Bluetooth"))
         return RfcommTransport.connect(a, a.getRemoteDevice(address))
     }
 

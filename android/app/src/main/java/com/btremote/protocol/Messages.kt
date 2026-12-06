@@ -1,5 +1,6 @@
 package com.btremote.protocol
 
+import com.btremote.i18n.t
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -48,7 +49,7 @@ object Protocol {
                     val err = obj["error"] as? JsonObject
                     Incoming.Response(
                         id, JsonObject(emptyMap()),
-                        RemoteError(err?.string("code") ?: "internal", err?.string("message") ?: "nepoznata greška"),
+                        RemoteError(err?.string("code") ?: "internal", err?.string("message") ?: t("nepoznata greška", "unknown error")),
                     )
                 }
             }

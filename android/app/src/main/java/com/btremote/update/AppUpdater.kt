@@ -1,5 +1,6 @@
 package com.btremote.update
 
+import com.btremote.i18n.t
 import android.app.DownloadManager
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -80,11 +81,29 @@ class AppUpdater(private val context: Context, private val currentVersion: Strin
         return Release(v, prefs.getString(KEY_URL, null), prefs.getString(KEY_NOTES, "").orEmpty())
     }
 
+    /** Rezultat ručne provjere iz podešavanja. */
+    sealed interface Check {
+        data object None : Check
+        data object Running : Check
+        data object UpToDate : Check
+        data object Failed : Check
+    }
+
+    private val _check = MutableStateFlow<Check>(Check.None)
+    val check: StateFlow<Check> = _check.asStateFlow()
+
     fun checkIfDue(force: Boolean = false) {
         val last = prefs.getLong(KEY_CHECKED_AT, 0)
         if (!force && System.currentTimeMillis() - last < CHECK_EVERY_MS) return
+        if (_check.value == Check.Running) return
+        if (force) _check.value = Check.Running
         scope.launch {
-            val release = withContext(Dispatchers.IO) { runCatching { fetchLatest() }.getOrNull() } ?: return@launch
+            val release = withContext(Dispatchers.IO) { runCatching { fetchLatest() }.getOrNull() }
+            if (release == null) {
+                if (force) _check.value = Check.Failed
+                return@launch
+            }
+            if (force) _check.value = if (isNewer(release.version, currentVersion)) Check.None else Check.UpToDate
             prefs.edit()
                 .putLong(KEY_CHECKED_AT, System.currentTimeMillis())
                 .putString(KEY_VERSION, release.version)
@@ -112,7 +131,7 @@ class AppUpdater(private val context: Context, private val currentVersion: Strin
     fun downloadAndInstall() {
         val release = _available.value ?: return
         val url = release.apkUrl ?: run {
-            _download.value = Download.Failed("izdanje nema $APK_ASSET")
+            _download.value = Download.Failed(t("izdanje nema $APK_ASSET", "the release has no $APK_ASSET"))
             return
         }
         if (_download.value == Download.Running) return
@@ -147,7 +166,7 @@ class AppUpdater(private val context: Context, private val currentVersion: Strin
         }
         val uri = if (ok) dm.getUriForDownloadedFile(id) else null
         if (uri == null) {
-            _download.value = Download.Failed("preuzimanje nije uspjelo")
+            _download.value = Download.Failed(t("preuzimanje nije uspjelo", "download failed"))
             return
         }
         _download.value = Download.Idle
@@ -156,7 +175,7 @@ class AppUpdater(private val context: Context, private val currentVersion: Strin
             .setDataAndType(uri, APK_MIME)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         runCatching { context.startActivity(install) }
-            .onFailure { _download.value = Download.Failed("ne mogu otvoriti instaler: ${it.message}") }
+            .onFailure { _download.value = Download.Failed(t("ne mogu otvoriti instaler: ${it.message}", "cannot open the installer: ${it.message}")) }
     }
 
     companion object {

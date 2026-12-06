@@ -1,5 +1,6 @@
 package com.btremote.features.volume
 
+import com.btremote.i18n.t
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -39,14 +40,14 @@ fun QuickVolumeBar(remote: Remote, modifier: Modifier = Modifier) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            RemoteIconButton(Icons.Filled.Remove, "Tiše", { VolumeStore.down(remote) }, size = 52.dp)
+            RemoteIconButton(Icons.Filled.Remove, t("Tiše", "Quieter"), { VolumeStore.down(remote) }, size = 52.dp)
             Column(Modifier.weight(1f)) {
                 val v = volume
                 Text(
                     when {
-                        v == null -> "Zvuk"
-                        v.muted -> "Zvuk isključen (${v.level}%)"
-                        else -> "Zvuk ${v.level}%"
+                        v == null -> t("Zvuk", "Sound")
+                        v.muted -> t("Zvuk isključen (${v.level}%)", "Muted (${v.level}%)")
+                        else -> t("Zvuk ${v.level}%", "Sound ${v.level}%")
                     },
                     style = MaterialTheme.typography.labelLarge,
                 )
@@ -58,11 +59,11 @@ fun QuickVolumeBar(remote: Remote, modifier: Modifier = Modifier) {
             }
             RemoteIconButton(
                 if (volume?.muted == true) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
-                "Isključi/uključi zvuk",
+                t("Isključi/uključi zvuk", "Mute/unmute"),
                 { VolumeStore.toggleMute(remote) },
                 size = 44.dp,
             )
-            RemoteIconButton(Icons.Filled.Add, "Glasnije", { VolumeStore.up(remote) }, size = 52.dp, primary = true)
+            RemoteIconButton(Icons.Filled.Add, t("Glasnije", "Louder"), { VolumeStore.up(remote) }, size = 52.dp, primary = true)
         }
     }
 }

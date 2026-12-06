@@ -1,5 +1,6 @@
 package com.btremote.protocol
 
+import com.btremote.i18n.t
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -52,13 +53,13 @@ class RemoteClient(private val transport: Transport, scope: CoroutineScope) {
 
     private fun finish(cause: Throwable?) {
         if (closed.complete(cause)) {
-            val err = RemoteException(RemoteException.DISCONNECTED, "veza sa računarom je prekinuta")
+            val err = RemoteException(RemoteException.DISCONNECTED, t("veza sa računarom je prekinuta", "the connection to the computer was lost"))
             pending.values.forEach { it.completeExceptionally(err) }
         }
     }
 
     suspend fun call(action: String, args: JsonObject = JsonObject(emptyMap()), timeoutMs: Long = DEFAULT_TIMEOUT_MS): JsonObject {
-        if (closed.isCompleted) throw RemoteException(RemoteException.DISCONNECTED, "veza sa računarom je prekinuta")
+        if (closed.isCompleted) throw RemoteException(RemoteException.DISCONNECTED, t("veza sa računarom je prekinuta", "the connection to the computer was lost"))
         val id = ids.incrementAndGet()
         val deferred = CompletableDeferred<Incoming.Response>()
         pending[id] = deferred
@@ -67,12 +68,12 @@ class RemoteClient(private val transport: Transport, scope: CoroutineScope) {
                 transport.send(Protocol.encodeRequest(id, action, args))
             } catch (e: IOException) {
                 finish(e)
-                throw RemoteException(RemoteException.DISCONNECTED, "veza sa računarom je prekinuta")
+                throw RemoteException(RemoteException.DISCONNECTED, t("veza sa računarom je prekinuta", "the connection to the computer was lost"))
             }
             val response = try {
                 withTimeout(timeoutMs) { deferred.await() }
             } catch (e: TimeoutCancellationException) {
-                throw RemoteException(RemoteException.TIMEOUT, "računar nije odgovorio na vrijeme")
+                throw RemoteException(RemoteException.TIMEOUT, t("računar nije odgovorio na vrijeme", "the computer did not respond in time"))
             }
             response.error?.let { throw RemoteException(it.code, it.message) }
             return response.data

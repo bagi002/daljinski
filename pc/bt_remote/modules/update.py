@@ -25,7 +25,7 @@ from ..module import Module, action
 from ..proc import run
 
 DEFAULT_REPO = "bagi002/daljinski"
-CHECK_CACHE_S = 600
+CHECK_CACHE_S = 120
 HTTP_TIMEOUT_S = 20
 MAX_DOWNLOAD = 50 * 1024 * 1024
 _TAG_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)$")
@@ -73,7 +73,7 @@ class UpdateModule(Module):
         self.fetch = _http_get
 
     async def latest_release(self) -> dict:
-        """{"tag": "v0.9.0", "notes": "..."} sa GitHub-a (pamti se 10 min)."""
+        """{"tag": "v0.9.0", "notes": "..."} sa GitHub-a (pamti se 2 min)."""
         now = time.monotonic()
         if self._cache and now - self._cache[0] < CHECK_CACHE_S:
             return self._cache[1]

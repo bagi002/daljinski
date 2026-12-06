@@ -1,5 +1,6 @@
 package com.btremote
 
+import com.btremote.i18n.t
 import android.Manifest
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
@@ -94,7 +95,17 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val app = application as App
         setContent {
-            DaljinskiTheme {
+            val themeMode by app.settings.theme.collectAsStateWithLifecycle()
+            val dynamicColor by app.settings.dynamicColor.collectAsStateWithLifecycle()
+            val dark = com.btremote.ui.theme.isDark(themeMode)
+            // Ikone u statusnoj traci prate izabranu temu, ne samo temu telefona.
+            LaunchedEffect(dark) {
+                val style = androidx.activity.SystemBarStyle.auto(
+                    android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT,
+                ) { dark }
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+            }
+            DaljinskiTheme(dark = dark, dynamicColor = dynamicColor) {
                 val snackbar = remember { SnackbarHostState() }
                 CompositionLocalProvider(LocalSnackbar provides snackbar) {
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -170,6 +181,7 @@ private fun AppNavigation(app: App) {
                     state = state,
                     remote = connection,
                     onOpenFeature = { nav.navigate("feature/${it.id}") },
+                    onOpenSettings = { nav.navigate("settings") },
                     onChooseDevice = { nav.navigate("connect") },
                     onRequestPermission = requestPermission,
                     onEnableBluetooth = { enableBtLauncher.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)) },
@@ -210,6 +222,9 @@ private fun AppNavigation(app: App) {
                     onBack = { nav.popBackStack() },
                 )
             }
+            composable("settings") {
+                com.btremote.ui.SettingsScreen(app, onChooseDevice = { nav.navigate("connect") }, onBack = { nav.popBackStack() })
+            }
             composable("feature/{id}") { entry ->
                 val feature = FeatureRegistry.byId(entry.arguments?.getString("id").orEmpty())
                 if (feature == null) {
@@ -232,10 +247,10 @@ private fun openAppSettings(context: android.content.Context) {
 @Composable
 private fun ReconnectBanner(state: ConnectionState) {
     val text = when (state) {
-        is ConnectionState.Waiting -> "Veza prekinuta, novi pokušaj za ${state.retryInS} s"
-        is ConnectionState.Connecting -> "Spajam se na ${state.deviceName}…"
-        ConnectionState.BluetoothOff -> "Bluetooth je isključen"
-        else -> "Nisi spojen na računar"
+        is ConnectionState.Waiting -> t("Veza prekinuta, novi pokušaj za ${state.retryInS} s", "Connection lost, retrying in ${state.retryInS} s")
+        is ConnectionState.Connecting -> t("Spajam se na ${state.deviceName}…", "Connecting to ${state.deviceName}…")
+        ConnectionState.BluetoothOff -> t("Bluetooth je isključen", "Bluetooth is off")
+        else -> t("Nisi spojen na računar", "Not connected to the computer")
     }
     Surface(color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth()) {
         Row(

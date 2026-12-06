@@ -1,5 +1,6 @@
 package com.btremote.wifi
 
+import com.btremote.i18n.t
 import android.annotation.SuppressLint
 import com.btremote.protocol.Transport
 import kotlinx.coroutines.Dispatchers
@@ -71,8 +72,8 @@ class TlsTransport private constructor(private val socket: SSLSocket) : Transpor
             throw CertificateException("nije podržano")
 
         override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {
-            val cert = chain?.firstOrNull() ?: throw CertificateException("računar nije poslao sertifikat")
-            if (fingerprint(cert) != sha256) throw CertificateException("sertifikat računara se ne poklapa")
+            val cert = chain?.firstOrNull() ?: throw CertificateException(t("računar nije poslao sertifikat", "the computer sent no certificate"))
+            if (fingerprint(cert) != sha256) throw CertificateException(t("sertifikat računara se ne poklapa", "the computer's certificate does not match"))
         }
 
         override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()

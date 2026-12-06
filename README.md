@@ -17,6 +17,9 @@ Idealno za računar spojen na TV: zavališ se na kauč, na telefonu potražiš v
 Aplikacija se sama spaja čim je otvoriš. Kad na GitHub-u izađe nova verzija, aplikacija to javi i nudi dugme
 **Preuzmi** (za sebe) i **Ažuriraj** (za servis na računaru), pa ništa ne moraš raditi ručno. Ako računar nije dostupan, sama se ponovo spoji kad postane dostupan.
 
+U **podešavanjima** (zupčanik gore desno) biraš svijetlu ili tamnu temu, jezik (srpski ili engleski),
+da li dugmad za jačinu na telefonu mijenjaju zvuk računara, i ručno provjeravaš ima li nova verzija.
+
 ---
 
 ## 🚀 Instalacija (oko 5 minuta)

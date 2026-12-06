@@ -1,5 +1,6 @@
 package com.btremote.features.youtube
 
+import com.btremote.i18n.t
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -181,7 +182,7 @@ object YoutubeFeature : RemoteFeature {
             actions = {
                 TextButton(onClick = closeYoutube) {
                     Icon(Icons.Filled.Close, contentDescription = null)
-                    Text(" Zatvori")
+                    Text(" " + t("Zatvori", "Close"))
                 }
             },
         ) { padding ->
@@ -194,14 +195,14 @@ object YoutubeFeature : RemoteFeature {
                         if (link != null && new.length - query.length > 1) playLink(link) else YoutubeStore.query.value = new
                     },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                    placeholder = { Text("Pretraži YouTube ili nalijepi link") },
+                    placeholder = { Text(t("Pretraži YouTube ili nalijepi link", "Search YouTube or paste a link")) },
                     singleLine = true,
                     leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                     trailingIcon = {
                         when {
                             searching || loadingId != null -> CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
                             query.isNotEmpty() -> IconButton(onClick = { YoutubeStore.query.value = "" }) {
-                                Icon(Icons.Filled.Close, contentDescription = "Obriši")
+                                Icon(Icons.Filled.Close, contentDescription = t("Obriši", "Clear"))
                             }
                         }
                     },
@@ -217,7 +218,7 @@ object YoutubeFeature : RemoteFeature {
                             corrected?.let { c ->
                                 item(key = "corrected") {
                                     Text(
-                                        "Rezultati za: $c",
+                                        t("Rezultati za: $c", "Results for: $c"),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
@@ -244,16 +245,16 @@ object YoutubeFeature : RemoteFeature {
         ) {
             if (searching) {
                 CircularProgressIndicator()
-                Text("Tražim…")
+                Text(t("Tražim…", "Searching…"))
             } else {
                 Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(72.dp))
                 Text(
-                    if (searched != null) "Nema rezultata za „$searched“.\nProvjeri kako je napisano ili probaj drugi upit."
-                    else "Upiši šta želiš gledati.\nRezultati se prikažu ovdje i na računaru.",
+                    if (searched != null) t("Nema rezultata za „$searched“.\nProvjeri kako je napisano ili probaj drugi upit.", "No results for “$searched”.\nCheck the spelling or try another search.")
+                    else t("Upiši šta želiš gledati.\nRezultati se prikažu ovdje i na računaru.", "Type what you want to watch.\nResults show here and on the computer."),
                     style = MaterialTheme.typography.bodyLarge,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 )
-                com.btremote.ui.components.RemoteButton("YouTube početna", { onHome() }, icon = Icons.Filled.Home, tonal = true)
+                com.btremote.ui.components.RemoteButton(t("YouTube početna", "YouTube home"), { onHome() }, icon = Icons.Filled.Home, tonal = true)
             }
         }
     }
@@ -273,7 +274,7 @@ object YoutubeFeature : RemoteFeature {
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant),
                 )
-                val badge = if (r.live) "UŽIVO" else r.durationS?.let { formatTime(it.toDouble()) }
+                val badge = if (r.live) t("UŽIVO", "LIVE") else r.durationS?.let { formatTime(it.toDouble()) }
                 if (badge != null) {
                     Text(
                         badge,
@@ -327,7 +328,7 @@ object YoutubeFeature : RemoteFeature {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (p.ad) {
                         Text(
-                            "REKLAMA",
+                            t("REKLAMA", "AD"),
                             color = Color.Black,
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
@@ -339,7 +340,7 @@ object YoutubeFeature : RemoteFeature {
                 }
                 if (p.ad) {
                     RemoteButton(
-                        "Preskoči reklamu",
+                        t("Preskoči reklamu", "Skip ad"),
                         { control("skip_ad") },
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                         icon = Icons.Filled.SkipNext,
@@ -376,17 +377,17 @@ object YoutubeFeature : RemoteFeature {
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    RemoteIconButton(Icons.Filled.Replay30, "Nazad 30 s", { control("seek", "delta_s" to -30) }, size = 48.dp, enabled = !p.ad)
-                    RemoteIconButton(Icons.Filled.Replay10, "Nazad 10 s", { control("seek", "delta_s" to -10) }, size = 56.dp, enabled = !p.ad)
+                    RemoteIconButton(Icons.Filled.Replay30, t("Nazad 30 s", "Back 30 s"), { control("seek", "delta_s" to -30) }, size = 48.dp, enabled = !p.ad)
+                    RemoteIconButton(Icons.Filled.Replay10, t("Nazad 10 s", "Back 10 s"), { control("seek", "delta_s" to -10) }, size = 56.dp, enabled = !p.ad)
                     RemoteIconButton(
                         if (p.paused || p.ended) Icons.Filled.PlayArrow else Icons.Filled.Pause,
-                        if (p.paused) "Pusti" else "Pauza",
+                        if (p.paused) t("Pusti", "Play") else t("Pauza", "Pause"),
                         { control("toggle_pause") },
                         size = 76.dp,
                         primary = true,
                     )
-                    RemoteIconButton(Icons.Filled.Forward10, "Naprijed 10 s", { control("seek", "delta_s" to 10) }, size = 56.dp, enabled = !p.ad)
-                    RemoteIconButton(Icons.Filled.Forward30, "Naprijed 30 s", { control("seek", "delta_s" to 30) }, size = 48.dp, enabled = !p.ad)
+                    RemoteIconButton(Icons.Filled.Forward10, t("Naprijed 10 s", "Forward 10 s"), { control("seek", "delta_s" to 10) }, size = 56.dp, enabled = !p.ad)
+                    RemoteIconButton(Icons.Filled.Forward30, t("Naprijed 30 s", "Forward 30 s"), { control("seek", "delta_s" to 30) }, size = 48.dp, enabled = !p.ad)
                 }
                 Row(
                     Modifier.fillMaxWidth().padding(top = 4.dp),
@@ -396,17 +397,17 @@ object YoutubeFeature : RemoteFeature {
                     IconButton(onClick = { runner.run { control("fullscreen", "on" to !p.fullscreen) } }) {
                         Icon(
                             if (p.fullscreen) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen,
-                            contentDescription = if (p.fullscreen) "Izađi iz punog ekrana" else "Preko cijelog ekrana",
+                            contentDescription = if (p.fullscreen) t("Izađi iz punog ekrana", "Exit full screen") else t("Preko cijelog ekrana", "Full screen"),
                         )
                     }
                     TextButton(onClick = {
                         runner.run { qualities = YoutubeStore.parseQualities(remote.call("youtube.quality")) }
                     }) {
                         Icon(Icons.Filled.HighQuality, contentDescription = null)
-                        Text(" ${p.quality ?: "Kvalitet"}")
+                        Text(" ${p.quality ?: t("Kvalitet", "Quality")}")
                     }
                     RemoteButton(
-                        "Sljedeći",
+                        t("Sljedeći", "Next"),
                         { control("next", timeoutMs = SLOW_MS) },
                         icon = Icons.Filled.SkipNext,
                         tonal = true,
@@ -433,10 +434,10 @@ object YoutubeFeature : RemoteFeature {
 
     @Composable
     private fun QualityDialog(q: YtQualities, onPick: (String) -> Unit, onDismiss: () -> Unit) {
-        val options = listOf(YtQuality("auto", "Automatski" + (q.currentLabel?.let { " ($it)" } ?: ""))) + q.available
+        val options = listOf(YtQuality("auto", t("Automatski", "Auto") + (q.currentLabel?.let { " ($it)" } ?: ""))) + q.available
         AlertDialog(
             onDismissRequest = onDismiss,
-            title = { Text("Kvalitet videa") },
+            title = { Text(t("Kvalitet videa", "Video quality")) },
             text = {
                 Column {
                     options.forEach { o ->
@@ -451,7 +452,7 @@ object YoutubeFeature : RemoteFeature {
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = onDismiss) { Text("Zatvori") } },
+            confirmButton = { TextButton(onClick = onDismiss) { Text(t("Zatvori", "Close")) } },
         )
     }
 }

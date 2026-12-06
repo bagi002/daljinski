@@ -1,5 +1,6 @@
 package com.btremote.ui
 
+import com.btremote.i18n.t
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -54,8 +55,8 @@ fun ConnectScreen(
     val others = devices.filterNot { it.hasRemoteService }
     var showOthers by rememberSaveable { mutableStateOf(false) }
 
-    FeatureScaffold("Izaberi računar", onBack, actions = {
-        IconButton(onClick = onRefresh) { Icon(Icons.Filled.Refresh, contentDescription = "Osvježi") }
+    FeatureScaffold(t("Izaberi računar", "Choose computer"), onBack, actions = {
+        IconButton(onClick = onRefresh) { Icon(Icons.Filled.Refresh, contentDescription = t("Osvježi", "Refresh")) }
     }) { padding ->
         LazyColumn(
             Modifier.fillMaxSize().padding(padding),
@@ -65,7 +66,7 @@ fun ConnectScreen(
             if (computers.isEmpty()) {
                 item {
                     Text(
-                        "Nijedan upareni računar nema pokrenut daljinski.",
+                        t("Nijedan upareni računar nema pokrenut daljinski.", "No paired computer is running Daljinski."),
                         style = MaterialTheme.typography.bodyLarge,
                         modifier = Modifier.padding(vertical = 8.dp),
                     )
@@ -80,7 +81,7 @@ fun ConnectScreen(
                 item {
                     TextButton(onClick = { showOthers = !showOthers }) {
                         Icon(if (showOthers) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, contentDescription = null)
-                        Text("  Ostali upareni uređaji (${others.size}): bez daljinskog")
+                        Text(t("  Ostali upareni uređaji (${others.size}): bez daljinskog", "  Other paired devices (${others.size}): without Daljinski"))
                     }
                 }
                 if (showOthers) {
@@ -91,18 +92,24 @@ fun ConnectScreen(
             }
             item {
                 Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Računar nije na listi?", style = MaterialTheme.typography.titleMedium)
+                    Text(t("Računar nije na listi?", "Computer not listed?"), style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "1. Na računaru mora raditi daljinski (bt-remote servis).\n" +
-                            "2. Upari telefon sa računarom u Bluetooth podešavanjima telefona " +
-                            "(na računaru: bt-remote-pair --add-to-config).\n" +
-                            "3. Vrati se ovdje i pritisni Osvježi.",
+                        t(
+                            "1. Na računaru mora raditi daljinski (bt-remote servis).\n" +
+                                "2. Upari telefon sa računarom u Bluetooth podešavanjima telefona " +
+                                "(na računaru: bt-remote-pair --add-to-config).\n" +
+                                "3. Vrati se ovdje i pritisni Osvježi.",
+                            "1. The computer must be running Daljinski (the bt-remote service).\n" +
+                                "2. Pair the phone with the computer in the phone's Bluetooth settings " +
+                                "(on the computer: bt-remote-pair --add-to-config).\n" +
+                                "3. Come back here and tap Refresh.",
+                        ),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         OutlinedButton(onClick = onRefresh) {
                             Icon(Icons.Filled.Refresh, contentDescription = null)
-                            Text("  Osvježi")
+                            Text("  " + t("Osvježi", "Refresh"))
                         }
                         OutlinedButton(onClick = onOpenBluetoothSettings) {
                             Icon(Icons.Filled.SettingsBluetooth, contentDescription = null)
@@ -123,6 +130,6 @@ private fun DeviceRow(d: PairedDevice, selected: Boolean) {
             Icon(if (selected) Icons.Filled.RadioButtonChecked else Icons.Filled.Computer, contentDescription = null)
         },
         headlineContent = { Text(d.name) },
-        supportingContent = { Text(if (selected) "Izabran" else d.address) },
+        supportingContent = { Text(if (selected) t("Izabran", "Selected") else d.address) },
     )
 }

@@ -1,5 +1,6 @@
 package com.btremote.features.browser
 
+import com.btremote.i18n.t
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -92,47 +93,47 @@ object BrowserFeature : RemoteFeature {
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 RemoteButton(
-                    "Otvori Chrome",
+                    t("Otvori Chrome", "Open Chrome"),
                     { remote.call("browser.open", timeoutMs = CHROME_TIMEOUT_MS) },
                     icon = Icons.Filled.OpenInBrowser,
                     allowRepeat = false,
                     modifier = Modifier.fillMaxWidth(),
                 )
 
-                SectionTitle("Google pretraga")
+                SectionTitle(t("Google pretraga", "Google search"))
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
                     modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("Šta tražiš?") },
+                    placeholder = { Text(t("Šta tražiš?", "What are you looking for?")) },
                     singleLine = true,
                     leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                     trailingIcon = {
                         if (query.isNotEmpty()) {
-                            IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, contentDescription = "Obriši") }
+                            IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, contentDescription = t("Obriši", "Clear")) }
                         }
                     },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { search() }),
                 )
                 RemoteButton(
-                    "Traži na računaru",
+                    t("Traži na računaru", "Search on the computer"),
                     { search() },
                     icon = Icons.Filled.Search,
                     enabled = query.isNotBlank(),
                     modifier = Modifier.fillMaxWidth(),
                 )
 
-                SectionTitle("Kucanje u polje na stranici")
+                SectionTitle(t("Kucanje u polje na stranici", "Typing into a field on the page"))
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = it },
                     modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("Tekst za računar") },
+                    placeholder = { Text(t("Tekst za računar", "Text for the computer")) },
                     singleLine = true,
                     trailingIcon = {
                         IconButton(onClick = { sendText() }, enabled = text.isNotEmpty()) {
-                            Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Pošalji")
+                            Icon(Icons.AutoMirrored.Filled.Send, contentDescription = t("Pošalji", "Send"))
                         }
                     },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
@@ -140,18 +141,18 @@ object BrowserFeature : RemoteFeature {
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     RemoteButton("Enter", { key("Enter") }, icon = Icons.AutoMirrored.Filled.KeyboardReturn, tonal = true)
-                    RemoteButton("Briši", { key("Backspace") }, icon = Icons.Filled.Backspace, tonal = true)
+                    RemoteButton(t("Briši", "Delete"), { key("Backspace") }, icon = Icons.Filled.Backspace, tonal = true)
                     RemoteButton("Tab", { key("Tab") }, icon = Icons.AutoMirrored.Filled.KeyboardTab, tonal = true)
                 }
 
-                SectionTitle("Stranica")
+                SectionTitle(t("Stranica", "Page"))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RemoteButton("Nazad", { remote.call("browser.back") }, icon = Icons.AutoMirrored.Filled.ArrowBack, tonal = true)
-                    RemoteButton("Gore", { key("PageUp") }, icon = Icons.Filled.KeyboardArrowUp, tonal = true)
-                    RemoteButton("Dolje", { key("PageDown") }, icon = Icons.Filled.KeyboardArrowDown, tonal = true)
+                    RemoteButton(t("Nazad", "Back"), { remote.call("browser.back") }, icon = Icons.AutoMirrored.Filled.ArrowBack, tonal = true)
+                    RemoteButton(t("Gore", "Up"), { key("PageUp") }, icon = Icons.Filled.KeyboardArrowUp, tonal = true)
+                    RemoteButton(t("Dolje", "Down"), { key("PageDown") }, icon = Icons.Filled.KeyboardArrowDown, tonal = true)
                 }
                 RemoteButton(
-                    "Zatvori Chrome",
+                    t("Zatvori Chrome", "Close Chrome"),
                     { remote.call("browser.close") },
                     icon = Icons.Filled.Close,
                     tonal = true,

@@ -1,5 +1,6 @@
 package com.btremote.ui.components
 
+import com.btremote.i18n.t
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -186,7 +187,7 @@ fun ConfirmDialog(
         confirmButton = {
             TextButton(onClick = { onDismiss(); onConfirm() }) { Text(confirmText) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Odustani") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(t("Odustani", "Cancel")) } },
     )
 }
 
@@ -205,7 +206,7 @@ fun FeatureScaffold(
                 title = { Text(title) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Nazad")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = t("Nazad", "Back"))
                     }
                 },
                 actions = actions,
@@ -224,7 +225,7 @@ fun ComingSoon(title: String, onBack: () -> Unit) {
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text("Ovaj ekran stiže u sljedećem koraku.", style = MaterialTheme.typography.bodyLarge)
+            Text(t("Ovaj ekran stiže u sljedećem koraku.", "This screen is coming soon."), style = MaterialTheme.typography.bodyLarge)
         }
     }
 }

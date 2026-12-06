@@ -1,5 +1,6 @@
 package com.btremote.features.power
 
+import com.btremote.i18n.t
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -82,7 +83,7 @@ fun minutesLabel(minutes: Int): String {
 
 object PowerFeature : RemoteFeature {
     override val id = "power"
-    override val title = "Gašenje"
+    override val title: String get() = t("Gašenje", "Power")
     override val icon: ImageVector = Icons.Filled.PowerSettingsNew
     override val accent = Color(0xFFE8710A)
     override val requiredModule = "power"
@@ -90,9 +91,13 @@ object PowerFeature : RemoteFeature {
     private val PRESETS = listOf(15, 30, 45, 60, 90, 120)
     private const val MAX_MINUTES = 24 * 60
 
-    private enum class Kind(val action: String, val label: String, val question: String, val done: String) {
-        SHUTDOWN("power.shutdown", "Ugasi računar", "Ugasiti računar?", "Računar se gasi…"),
-        RESTART("power.restart", "Restartuj računar", "Restartovati računar?", "Računar se restartuje…"),
+    private enum class Kind(val action: String) {
+        SHUTDOWN("power.shutdown"),
+        RESTART("power.restart");
+
+        val label: String get() = if (this == SHUTDOWN) t("Ugasi računar", "Shut down computer") else t("Restartuj računar", "Restart computer")
+        val question: String get() = if (this == SHUTDOWN) t("Ugasiti računar?", "Shut down the computer?") else t("Restartovati računar?", "Restart the computer?")
+        val done: String get() = if (this == SHUTDOWN) t("Računar se gasi…", "The computer is shutting down…") else t("Računar se restartuje…", "The computer is restarting…")
     }
 
     @OptIn(ExperimentalLayoutApi::class)
@@ -163,7 +168,7 @@ object PowerFeature : RemoteFeature {
                 if (busy) CircularProgressIndicator()
 
                 Column(Modifier.fillMaxWidth()) {
-                    SectionTitle("Ugasi kasnije")
+                    SectionTitle(t("Ugasi kasnije", "Shut down later"))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         PRESETS.forEach { m ->
                             AssistChip(
@@ -173,7 +178,7 @@ object PowerFeature : RemoteFeature {
                                 enabled = free,
                             )
                         }
-                        AssistChip(onClick = { customOpen = true }, label = { Text("Drugo…") }, enabled = free)
+                        AssistChip(onClick = { customOpen = true }, label = { Text(t("Drugo…", "Other…")) }, enabled = free)
                     }
                 }
             }
@@ -182,8 +187,8 @@ object PowerFeature : RemoteFeature {
         confirm?.let { kind ->
             ConfirmDialog(
                 title = kind.question,
-                text = "Nesačuvani rad na računaru može biti izgubljen.",
-                confirmText = if (kind == Kind.SHUTDOWN) "Ugasi" else "Restartuj",
+                text = t("Nesačuvani rad na računaru može biti izgubljen.", "Unsaved work on the computer may be lost."),
+                confirmText = if (kind == Kind.SHUTDOWN) t("Ugasi", "Shut down") else t("Restartuj", "Restart"),
                 onConfirm = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     busy = true
@@ -208,7 +213,7 @@ object PowerFeature : RemoteFeature {
     @Composable
     private fun TimerCard(t: PowerTimer, now: Long, onCancel: () -> Unit) {
         val left = ((t.endAtMs - now) / 1000.0).coerceAtLeast(0.0)
-        val what = if (t.kind == "restart") "Restart računara za" else "Gašenje računara za"
+        val what = if (t.kind == "restart") com.btremote.i18n.t("Restart računara za", "Computer restarts in") else com.btremote.i18n.t("Gašenje računara za", "Computer shuts down in")
         Surface(
             color = MaterialTheme.colorScheme.errorContainer,
             shape = MaterialTheme.shapes.extraLarge,
@@ -220,7 +225,7 @@ object PowerFeature : RemoteFeature {
                     Text("  $what", style = MaterialTheme.typography.titleMedium)
                 }
                 Text(formatTime(left), style = MaterialTheme.typography.displayMedium, modifier = Modifier.padding(vertical = 8.dp))
-                RemoteButton("Otkaži", { onCancel() }, icon = Icons.Filled.Close, tonal = true, allowRepeat = false)
+                RemoteButton(t("Otkaži", "Cancel"), { onCancel() }, icon = Icons.Filled.Close, tonal = true, allowRepeat = false)
             }
         }
     }
@@ -231,21 +236,21 @@ object PowerFeature : RemoteFeature {
         val minutes = text.toIntOrNull()?.takeIf { it in 1..MAX_MINUTES }
         AlertDialog(
             onDismissRequest = onDismiss,
-            title = { Text("Ugasi za…") },
+            title = { Text(t("Ugasi za…", "Shut down in…")) },
             text = {
                 OutlinedTextField(
                     value = text,
                     onValueChange = { v -> text = v.filter { it.isDigit() }.take(4) },
-                    label = { Text("Minuta") },
+                    label = { Text(t("Minuta", "Minutes")) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    supportingText = { Text(minutes?.let { "Računar se gasi za ${minutesLabel(it)}" } ?: "1 do $MAX_MINUTES minuta") },
+                    supportingText = { Text(minutes?.let { t("Računar se gasi za ${minutesLabel(it)}", "The computer shuts down in ${minutesLabel(it)}") } ?: t("1 do $MAX_MINUTES minuta", "1 to $MAX_MINUTES minutes")) },
                 )
             },
             confirmButton = {
-                TextButton(onClick = { minutes?.let(onPick) }, enabled = minutes != null) { Text("Zakaži") }
+                TextButton(onClick = { minutes?.let(onPick) }, enabled = minutes != null) { Text(t("Zakaži", "Schedule")) }
             },
-            dismissButton = { TextButton(onClick = onDismiss) { Text("Odustani") } },
+            dismissButton = { TextButton(onClick = onDismiss) { Text(t("Odustani", "Cancel")) } },
         )
     }
 

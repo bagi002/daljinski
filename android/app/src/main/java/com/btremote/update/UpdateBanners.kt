@@ -1,5 +1,6 @@
 package com.btremote.update
 
+import com.btremote.i18n.t
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -50,10 +51,10 @@ fun AppUpdateBanner(modifier: Modifier = Modifier) {
     val r = release ?: return
     Banner(
         Icons.Filled.SystemUpdate,
-        "Nova verzija aplikacije: ${r.version}",
+        t("Nova verzija aplikacije: ${r.version}", "New app version: ${r.version}"),
         when (val d = download) {
-            AppUpdater.Download.Running -> "Preuzimam… instaler se otvara sam."
-            is AppUpdater.Download.Failed -> "Nije uspjelo: ${d.message}"
+            AppUpdater.Download.Running -> t("Preuzimam… instaler se otvara sam.", "Downloading… the installer opens by itself.")
+            is AppUpdater.Download.Failed -> t("Nije uspjelo: ${d.message}", "Failed: ${d.message}")
             AppUpdater.Download.Idle -> null
         },
         modifier,
@@ -61,7 +62,7 @@ fun AppUpdateBanner(modifier: Modifier = Modifier) {
         if (download == AppUpdater.Download.Running) {
             CircularProgressIndicator(Modifier.size(28.dp))
         } else {
-            Button(onClick = { updater.downloadAndInstall() }) { Text("Preuzmi") }
+            Button(onClick = { updater.downloadAndInstall() }) { Text(t("Preuzmi", "Download")) }
         }
     }
 }
@@ -98,7 +99,7 @@ fun PcUpdateBanner(remote: Remote, modifier: Modifier = Modifier) {
                 val target = PcUpdateStore.installing.value
                 if (target != null && !isNewer(target, current)) {
                     PcUpdateStore.installing.value = null
-                    PcUpdateStore.message.value = "Računar je ažuriran na $current."
+                    PcUpdateStore.message.value = t("Računar je ažuriran na $current.", "The computer was updated to $current.")
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -113,7 +114,7 @@ fun PcUpdateBanner(remote: Remote, modifier: Modifier = Modifier) {
         delay(INSTALL_TIMEOUT_MS)
         if (PcUpdateStore.installing.value == target) {
             PcUpdateStore.installing.value = null
-            PcUpdateStore.message.value = "Ažuriranje računara nije završeno. Detalji su na računaru u ~/.local/share/bt-remote/update.log"
+            PcUpdateStore.message.value = t("Ažuriranje računara nije završeno. Detalji su na računaru u ~/.local/share/bt-remote/update.log", "The computer update did not finish. Details are on the computer in ~/.local/share/bt-remote/update.log")
         }
     }
 
@@ -121,11 +122,15 @@ fun PcUpdateBanner(remote: Remote, modifier: Modifier = Modifier) {
         val (current, latest) = check ?: (null to null)
         AlertDialog(
             onDismissRequest = { confirm = false },
-            title = { Text("Ažurirati računar?") },
+            title = { Text(t("Ažurirati računar?", "Update the computer?")) },
             text = {
                 Text(
-                    "Servis na računaru se ažurira sa $current na $latest (preuzima se sa GitHub-a). " +
-                        "Traje oko minut, a veza će se za to vrijeme prekinuti i sama vratiti.",
+                    t(
+                        "Servis na računaru se ažurira sa $current na $latest (preuzima se sa GitHub-a). " +
+                            "Traje oko minut, a veza će se za to vrijeme prekinuti i sama vratiti.",
+                        "The service on the computer will be updated from $current to $latest (downloaded from GitHub). " +
+                            "It takes about a minute; the connection drops meanwhile and comes back by itself.",
+                    ),
                 )
             },
             confirmButton = {
@@ -139,23 +144,23 @@ fun PcUpdateBanner(remote: Remote, modifier: Modifier = Modifier) {
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
-                            PcUpdateStore.message.value = "Nije uspjelo: ${(e as? RemoteException)?.message ?: e.message}"
+                            PcUpdateStore.message.value = t("Nije uspjelo: ${(e as? RemoteException)?.message ?: e.message}", "Failed: ${(e as? RemoteException)?.message ?: e.message}")
                         }
                     }
-                }) { Text("Ažuriraj") }
+                }) { Text(t("Ažuriraj", "Update")) }
             },
-            dismissButton = { TextButton(onClick = { confirm = false }) { Text("Kasnije") } },
+            dismissButton = { TextButton(onClick = { confirm = false }) { Text(t("Kasnije", "Later")) } },
         )
     }
 
     val target = installing
     val c = check
     when {
-        target != null -> Banner(Icons.Filled.Computer, "Ažuriram računar na $target…", "Veza će se kratko prekinuti.", modifier) {
+        target != null -> Banner(Icons.Filled.Computer, t("Ažuriram računar na $target…", "Updating the computer to $target…"), t("Veza će se kratko prekinuti.", "The connection will drop briefly."), modifier) {
             CircularProgressIndicator(Modifier.size(28.dp))
         }
-        c != null -> Banner(Icons.Filled.Computer, "Nova verzija servisa: ${c.second}", message ?: "Na računaru je ${c.first}.", modifier) {
-            Button(onClick = { confirm = true }) { Text("Ažuriraj") }
+        c != null -> Banner(Icons.Filled.Computer, t("Nova verzija servisa: ${c.second}", "New service version: ${c.second}"), message ?: t("Na računaru je ${c.first}.", "The computer has ${c.first}."), modifier) {
+            Button(onClick = { confirm = true }) { Text(t("Ažuriraj", "Update")) }
         }
         message != null -> Banner(Icons.Filled.Computer, message!!, null, modifier) {
             TextButton(onClick = { PcUpdateStore.message.value = null }) { Text("OK") }

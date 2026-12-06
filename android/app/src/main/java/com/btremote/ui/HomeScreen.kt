@@ -1,5 +1,6 @@
 package com.btremote.ui
 
+import com.btremote.i18n.t
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +23,7 @@ import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SyncProblem
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -56,6 +58,7 @@ fun HomeScreen(
     state: ConnectionState,
     remote: com.btremote.connection.Remote,
     onOpenFeature: (RemoteFeature) -> Unit,
+    onOpenSettings: () -> Unit,
     onChooseDevice: () -> Unit,
     onRequestPermission: () -> Unit,
     onEnableBluetooth: () -> Unit,
@@ -67,7 +70,10 @@ fun HomeScreen(
                 title = { Text("Daljinski") },
                 actions = {
                     IconButton(onClick = onChooseDevice) {
-                        Icon(Icons.Filled.Computer, contentDescription = "Izaberi računar")
+                        Icon(Icons.Filled.Computer, contentDescription = t("Izaberi računar", "Choose computer"))
+                    }
+                    IconButton(onClick = onOpenSettings) {
+                        Icon(Icons.Filled.Settings, contentDescription = t("Podešavanja", "Settings"))
                     }
                 },
             )
@@ -84,29 +90,29 @@ fun HomeScreen(
                     }
                     FeatureGrid(FeatureRegistry.available(state.modules), onOpenFeature)
                 }
-                ConnectionState.Stopped -> Status(null, "Pokrećem…", progress = true)
+                ConnectionState.Stopped -> Status(null, t("Pokrećem…", "Starting…"), progress = true)
                 ConnectionState.NeedsPermission -> Status(
                     Icons.Filled.Lock,
-                    "Aplikaciji treba dozvola za Bluetooth da bi se spojila na računar.",
-                ) { Button(onClick = onRequestPermission) { Text("Dozvoli Bluetooth") } }
-                ConnectionState.BluetoothOff -> Status(Icons.Filled.BluetoothDisabled, "Bluetooth je isključen.") {
-                    Button(onClick = onEnableBluetooth) { Text("Uključi Bluetooth") }
+                    t("Aplikaciji treba dozvola za Bluetooth da bi se spojila na računar.", "The app needs Bluetooth permission to connect to the computer."),
+                ) { Button(onClick = onRequestPermission) { Text(t("Dozvoli Bluetooth", "Allow Bluetooth")) } }
+                ConnectionState.BluetoothOff -> Status(Icons.Filled.BluetoothDisabled, t("Bluetooth je isključen.", "Bluetooth is off.")) {
+                    Button(onClick = onEnableBluetooth) { Text(t("Uključi Bluetooth", "Turn on Bluetooth")) }
                 }
-                ConnectionState.NoDevice -> Status(Icons.Filled.Computer, "Izaberi računar kojim želiš upravljati.") {
-                    Button(onClick = onChooseDevice) { Text("Izaberi računar") }
+                ConnectionState.NoDevice -> Status(Icons.Filled.Computer, t("Izaberi računar kojim želiš upravljati.", "Choose the computer you want to control.")) {
+                    Button(onClick = onChooseDevice) { Text(t("Izaberi računar", "Choose computer")) }
                 }
                 is ConnectionState.Connecting -> Status(
                     null,
-                    if (state.attempt == 1) "Spajam se na ${state.deviceName}…"
-                    else "Spajam se na ${state.deviceName}… (pokušaj ${state.attempt})",
+                    if (state.attempt == 1) t("Spajam se na ${state.deviceName}…", "Connecting to ${state.deviceName}…")
+                    else t("Spajam se na ${state.deviceName}… (pokušaj ${state.attempt})", "Connecting to ${state.deviceName}… (attempt ${state.attempt})"),
                     progress = true,
                 )
                 is ConnectionState.Waiting -> Status(
                     Icons.Filled.SyncProblem,
-                    "Nije uspjelo spajanje na ${state.deviceName}:\n${state.error}\n\nNovi pokušaj za ${state.retryInS} s.",
+                    t("Nije uspjelo spajanje na ${state.deviceName}:\n${state.error}\n\nNovi pokušaj za ${state.retryInS} s.", "Could not connect to ${state.deviceName}:\n${state.error}\n\nRetrying in ${state.retryInS} s."),
                 ) {
-                    Button(onClick = onRetry) { Text("Pokušaj sada") }
-                    OutlinedButton(onClick = onChooseDevice) { Text("Promijeni računar") }
+                    Button(onClick = onRetry) { Text(t("Pokušaj sada", "Try now")) }
+                    OutlinedButton(onClick = onChooseDevice) { Text(t("Promijeni računar", "Change computer")) }
                 }
             }
         }
@@ -128,7 +134,7 @@ private fun ConnectedBanner(state: ConnectionState.Connected) {
             )
             Spacer(Modifier.size(12.dp))
             Column {
-                Text(if (state.wifi) "Spojeno preko Wi‑Fi-ja" else "Spojeno preko Bluetooth-a", style = MaterialTheme.typography.labelMedium)
+                Text(if (state.wifi) t("Spojeno preko Wi‑Fi-ja", "Connected over Wi‑Fi") else t("Spojeno preko Bluetooth-a", "Connected over Bluetooth"), style = MaterialTheme.typography.labelMedium)
                 Text(state.hostname, style = MaterialTheme.typography.titleMedium)
             }
         }
@@ -138,7 +144,7 @@ private fun ConnectedBanner(state: ConnectionState.Connected) {
 @Composable
 private fun FeatureGrid(features: List<RemoteFeature>, onOpen: (RemoteFeature) -> Unit) {
     if (features.isEmpty()) {
-        Status(null, "Računar ne nudi nijednu funkcionalnost koju ova aplikacija zna.")
+        Status(null, t("Računar ne nudi nijednu funkcionalnost koju ova aplikacija zna.", "The computer offers no features this app knows."))
         return
     }
     val haptic = LocalHapticFeedback.current

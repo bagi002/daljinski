@@ -1,5 +1,6 @@
 package com.btremote.features.terminal
 
+import com.btremote.i18n.t
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -227,8 +228,8 @@ object TerminalFeature : RemoteFeature {
         if (confirmClose) {
             AlertDialog(
                 onDismissRequest = { confirmClose = false },
-                title = { Text("Zatvoriti terminal?") },
-                text = { Text("Ugasiće se ljuska i svi programi pokrenuti u njoj.") },
+                title = { Text(t("Zatvoriti terminal?", "Close the terminal?")) },
+                text = { Text(t("Ugasiće se ljuska i svi programi pokrenuti u njoj.", "The shell and all programs started in it will be stopped.")) },
                 confirmButton = {
                     TextButton(onClick = {
                         confirmClose = false
@@ -244,9 +245,9 @@ object TerminalFeature : RemoteFeature {
                                 showError(e)
                             }
                         }
-                    }) { Text("Zatvori") }
+                    }) { Text(t("Zatvori", "Close")) }
                 },
-                dismissButton = { TextButton(onClick = { confirmClose = false }) { Text("Odustani") } },
+                dismissButton = { TextButton(onClick = { confirmClose = false }) { Text(t("Odustani", "Cancel")) } },
             )
         }
 
@@ -255,13 +256,13 @@ object TerminalFeature : RemoteFeature {
             onBack = onBack,
             actions = {
                 IconButton(onClick = { fontSp = (fontSp - 1f).coerceAtLeast(8f) }) {
-                    Icon(Icons.Filled.TextDecrease, contentDescription = "Manja slova")
+                    Icon(Icons.Filled.TextDecrease, contentDescription = t("Manja slova", "Smaller text"))
                 }
                 IconButton(onClick = { fontSp = (fontSp + 1f).coerceAtMost(22f) }) {
-                    Icon(Icons.Filled.TextIncrease, contentDescription = "Veća slova")
+                    Icon(Icons.Filled.TextIncrease, contentDescription = t("Veća slova", "Larger text"))
                 }
                 IconButton(onClick = { confirmClose = true }) {
-                    Icon(Icons.Filled.Close, contentDescription = "Zatvori terminal")
+                    Icon(Icons.Filled.Close, contentDescription = t("Zatvori terminal", "Close terminal"))
                 }
             },
         ) { padding ->
@@ -304,20 +305,20 @@ object TerminalFeature : RemoteFeature {
                         SmallFloatingActionButton(
                             onClick = { follow = true },
                             modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
-                        ) { Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Na dno") }
+                        ) { Icon(Icons.Filled.KeyboardArrowDown, contentDescription = t("Na dno", "To bottom")) }
                     }
                     if (state.loaded && !state.alive) {
                         Column(
                             Modifier.align(Alignment.Center).background(MaterialTheme.colorScheme.surface, MaterialTheme.shapes.large).padding(20.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            Text("Terminal je zatvoren", style = MaterialTheme.typography.titleMedium)
+                            Text(t("Terminal je zatvoren", "The terminal is closed"), style = MaterialTheme.typography.titleMedium)
                             Button(onClick = { scope.launch { open() } }, modifier = Modifier.padding(top = 12.dp)) {
-                                Text("Otvori novi")
+                                Text(t("Otvori novi", "Open new"))
                             }
                         }
                     } else if (!state.loaded) {
-                        Text("Otvaram terminal…", color = TERM_FG, modifier = Modifier.align(Alignment.Center))
+                        Text(t("Otvaram terminal…", "Opening terminal…"), color = TERM_FG, modifier = Modifier.align(Alignment.Center))
                     }
                 }
 
@@ -361,7 +362,7 @@ object TerminalFeature : RemoteFeature {
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onKeyboard) { Icon(Icons.Filled.Keyboard, contentDescription = "Tastatura") }
+            IconButton(onClick = onKeyboard) { Icon(Icons.Filled.Keyboard, contentDescription = t("Tastatura", "Keyboard")) }
             FilterChip(selected = ctrl, onClick = onCtrl, label = { Text("Ctrl") })
             K("Esc", TermKeys.ESC)
             K("Tab", TermKeys.TAB)

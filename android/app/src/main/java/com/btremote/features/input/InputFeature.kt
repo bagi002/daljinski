@@ -1,5 +1,6 @@
 package com.btremote.features.input
 
+import com.btremote.i18n.t
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -72,7 +73,7 @@ import kotlin.math.abs
 
 object InputFeature : RemoteFeature {
     override val id = "input"
-    override val title = "Miš i tastatura"
+    override val title: String get() = t("Miš i tastatura", "Mouse & keyboard")
     override val icon: ImageVector = Icons.Filled.Mouse
     override val accent = Color(0xFF7B57C8)
     override val requiredModule = "input"
@@ -178,7 +179,7 @@ object InputFeature : RemoteFeature {
 
         FeatureScaffold(title, onBack, actions = {
             IconButton(onClick = { showKeyboard = !showKeyboard }) {
-                Icon(if (showKeyboard) Icons.Filled.Close else Icons.Filled.Keyboard, contentDescription = "Tastatura")
+                Icon(if (showKeyboard) Icons.Filled.Close else Icons.Filled.Keyboard, contentDescription = t("Tastatura", "Keyboard"))
             }
         }) { padding ->
             Column(
@@ -192,15 +193,15 @@ object InputFeature : RemoteFeature {
                     onTap = { fingers -> click(if (fingers >= 2) "right" else "left") },
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RemoteButton("Lijevi", { click("left") }, Modifier.weight(1f), tonal = true)
+                    RemoteButton(t("Lijevi", "Left"), { click("left") }, Modifier.weight(1f), tonal = true)
                     FilterChip(
                         selected = dragging,
                         onClick = { setDragging(!dragging) },
-                        label = { Text("Drži") },
+                        label = { Text(t("Drži", "Hold")) },
                         leadingIcon = { Icon(Icons.Filled.PanTool, contentDescription = null) },
                         modifier = Modifier.align(Alignment.CenterVertically),
                     )
-                    RemoteButton("Desni", { click("right") }, Modifier.weight(1f), tonal = true)
+                    RemoteButton(t("Desni", "Right"), { click("right") }, Modifier.weight(1f), tonal = true)
                 }
 
                 if (showKeyboard) {
@@ -208,7 +209,7 @@ object InputFeature : RemoteFeature {
                         value = field,
                         onValueChange = { onType(it) },
                         modifier = Modifier.fillMaxWidth().focusRequester(focus),
-                        placeholder = { Text("Kucaj: ide odmah na računar") },
+                        placeholder = { Text(t("Kucaj: ide odmah na računar", "Type: goes straight to the computer")) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(
                             capitalization = KeyboardCapitalization.None,
@@ -222,7 +223,7 @@ object InputFeature : RemoteFeature {
                         }),
                         trailingIcon = {
                             IconButton(onClick = { field = ""; sent = "" }) {
-                                Icon(Icons.Filled.Close, contentDescription = "Očisti polje (ne briše na računaru)")
+                                Icon(Icons.Filled.Close, contentDescription = t("Očisti polje (ne briše na računaru)", "Clear field (does not delete on the computer)"))
                             }
                         },
                     )
@@ -311,7 +312,7 @@ object InputFeature : RemoteFeature {
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Text(
-                    "Prevuci prstom za pomjeranje miša\nDodir = klik · dva prsta = desni klik\nDva prsta gore/dolje = skrolovanje",
+                    t("Prevuci prstom za pomjeranje miša\nDodir = klik · dva prsta = desni klik\nDva prsta gore/dolje = skrolovanje", "Drag a finger to move the mouse\nTap = click · two fingers = right click\nTwo fingers up/down = scroll"),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                     textAlign = TextAlign.Center,

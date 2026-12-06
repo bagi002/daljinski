@@ -1,5 +1,6 @@
 package com.btremote.connection
 
+import com.btremote.i18n.t
 import com.btremote.protocol.Incoming
 import com.btremote.protocol.RemoteClient
 import com.btremote.protocol.RemoteException
@@ -57,7 +58,7 @@ interface BluetoothEnv {
 
     /** TLS veza preko Wi-Fi-ja; baca IOException. */
     suspend fun connectWifi(host: String, port: Int, certSha256: String): Transport =
-        throw java.io.IOException("Wi-Fi nije podržan")
+        throw java.io.IOException(t("Wi-Fi nije podržan", "Wi-Fi is not supported"))
 }
 
 interface DeviceStore {
@@ -94,7 +95,7 @@ class ConnectionManager(
     override val connections: Flow<Unit> = client.filterNotNull().map { }
 
     override suspend fun call(action: String, args: JsonObject, timeoutMs: Long): JsonObject {
-        val c = client.value ?: throw RemoteException(RemoteException.NOT_CONNECTED, "nisi spojen na računar")
+        val c = client.value ?: throw RemoteException(RemoteException.NOT_CONNECTED, t("nisi spojen na računar", "not connected to the computer"))
         return c.call(action, args, timeoutMs)
     }
 
@@ -155,10 +156,10 @@ class ConnectionManager(
             var error: String
             try {
                 val link = tryWifi(address)
-                    ?: if (env.isEnabled()) connectBluetooth(address) else throw java.io.IOException("računar nije dostupan preko Wi-Fi-ja")
+                    ?: if (env.isEnabled()) connectBluetooth(address) else throw java.io.IOException(t("računar nije dostupan preko Wi-Fi-ja", "the computer is not reachable over Wi-Fi"))
                 failures = 0
                 serve(link, name, address)
-                error = "veza je prekinuta"
+                error = t("veza je prekinuta", "the connection was lost")
             } catch (e: CancellationException) {
                 throw e
             } catch (e: SecurityException) {
@@ -166,7 +167,7 @@ class ConnectionManager(
                     _state.value = ConnectionState.NeedsPermission
                     return
                 }
-                error = "Android je odbio Bluetooth operaciju: ${e.message}"
+                error = t("Android je odbio Bluetooth operaciju: ${e.message}", "Android refused the Bluetooth operation: ${e.message}")
             } catch (e: Exception) {
                 error = describe(e)
             }
@@ -306,7 +307,7 @@ class ConnectionManager(
         e is RemoteException -> e.message ?: e.code
         e.message?.contains("read failed", ignoreCase = true) == true ||
             e.message?.contains("timeout", ignoreCase = true) == true ->
-            "računar nije dostupan (da li je upaljen i u dometu?)"
+            t("računar nije dostupan (da li je upaljen i u dometu?)", "the computer is not reachable (is it on and in range?)")
         else -> e.message ?: e.javaClass.simpleName
     }
 
