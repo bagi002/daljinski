@@ -1,6 +1,9 @@
 """Modul update: ažuriranje servisa na najnovije izdanje sa GitHub-a, na zahtjev sa telefona.
 
-check   -> koja verzija radi, koja je najnovija na GitHub-u i ima li novije.
+check   -> koja verzija radi, koja je najnovija na GitHub-u i ima li novije; uz to i link
+           na APK tog izdanja, da telefon zna ima li i za sebe novu verziju.
+Računar sam provjerava GitHub svakih 5 minuta i spojenim telefonima šalje događaj
+update.available (isti podaci kao check) kad se pojavi novo izdanje.
 install -> preuzme izvorni kod tog izdanja i pokrene njegov install.sh (isto kao ručno
            ažuriranje). Skripta radi kao zaseban systemd posao, jer restartuje ovaj servis.
 
@@ -26,6 +29,10 @@ from ..proc import run
 
 DEFAULT_REPO = "bagi002/daljinski"
 CHECK_CACHE_S = 120
+WATCH_INTERVAL_S = 300
+WATCH_FIRST_DELAY_S = 15
+# Ime APK-a u izdanju: novo, pa staro (izdanja nose oba).
+APK_ASSETS = ("RCLin.apk", "Daljinski.apk")
 HTTP_TIMEOUT_S = 20
 MAX_DOWNLOAD = 50 * 1024 * 1024
 _TAG_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)$")
@@ -68,14 +75,53 @@ class UpdateModule(Module):
         self.repo = repo if isinstance(repo, str) and _REPO_RE.match(repo) else DEFAULT_REPO
         self._cache: tuple[float, dict] | None = None
         self._installing = False
+        self._announced: str | None = None
+        self._watch_task: asyncio.Task | None = None
         self.data_dir = _data_dir()
         # zamjenjivo u testovima
         self.fetch = _http_get
 
-    async def latest_release(self) -> dict:
-        """{"tag": "v0.9.0", "notes": "..."} sa GitHub-a (pamti se 2 min)."""
+    async def start(self) -> None:
+        self._watch_task = asyncio.create_task(self._watch())
+
+    async def stop(self) -> None:
+        if self._watch_task:
+            self._watch_task.cancel()
+
+    async def _watch(self) -> None:
+        await asyncio.sleep(WATCH_FIRST_DELAY_S)
+        while True:
+            try:
+                await self.poll()
+            except asyncio.CancelledError:
+                raise
+            except Exception as e:
+                self.log.debug("provjera GitHub-a nije uspjela: %s", e)
+            await asyncio.sleep(WATCH_INTERVAL_S)
+
+    async def poll(self) -> None:
+        """Svježa provjera GitHub-a; kad je izdanje novo, javi spojenim telefonima."""
+        info = await self.check(force=True)
+        tag = info["latest"]
+        if tag != self._announced:
+            self._announced = tag
+            self.log.info("najnovije izdanje na GitHub-u: %s", tag)
+            self.ctx.emit("update.available", info)
+
+    def _apk_url(self, data: dict) -> str | None:
+        assets = [a for a in data.get("assets") or [] if isinstance(a, dict)]
+        prefix = f"https://github.com/{self.repo}/"
+        for name in APK_ASSETS:
+            for a in assets:
+                url = a.get("browser_download_url")
+                if a.get("name") == name and isinstance(url, str) and url.startswith(prefix):
+                    return url
+        return None
+
+    async def latest_release(self, force: bool = False) -> dict:
+        """{"tag": "v0.9.0", "notes": "...", "apk_url": ...} sa GitHub-a (pamti se 2 min)."""
         now = time.monotonic()
-        if self._cache and now - self._cache[0] < CHECK_CACHE_S:
+        if not force and self._cache and now - self._cache[0] < CHECK_CACHE_S:
             return self._cache[1]
         url = f"https://api.github.com/repos/{self.repo}/releases/latest"
         try:
@@ -88,19 +134,20 @@ class UpdateModule(Module):
         tag = data.get("tag_name") if isinstance(data, dict) else None
         if not isinstance(tag, str) or parse_version(tag) is None:
             raise ActionFailed("GitHub nije vratio ispravnu verziju")
-        info = {"tag": tag, "notes": str(data.get("body") or "")[:2000]}
+        info = {"tag": tag, "notes": str(data.get("body") or "")[:2000], "apk_url": self._apk_url(data)}
         self._cache = (now, info)
         return info
 
     @action("check")
-    async def check(self) -> dict:
-        latest = await self.latest_release()
+    async def check(self, force: bool = False) -> dict:
+        latest = await self.latest_release(force)
         return {
             "current": __version__,
             "latest": latest["tag"].lstrip("v"),
             "available": is_newer(latest["tag"], __version__),
             "notes": latest["notes"],
             "installing": self._installing,
+            "apk_url": latest["apk_url"],
         }
 
     @action("install")

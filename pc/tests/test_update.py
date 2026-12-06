@@ -25,13 +25,13 @@ def make_tar(files: dict[str, bytes]) -> bytes:
 
 
 class FakeGitHub:
-    def __init__(self, tag, tar=None):
-        self.tag, self.tar, self.urls = tag, tar, []
+    def __init__(self, tag, tar=None, assets=()):
+        self.tag, self.tar, self.urls, self.assets = tag, tar, [], list(assets)
 
     def __call__(self, url, limit):
         self.urls.append(url)
         if url.startswith("https://api.github.com/"):
-            return json.dumps({"tag_name": self.tag, "body": "novo"}).encode()
+            return json.dumps({"tag_name": self.tag, "body": "novo", "assets": self.assets}).encode()
         if url.endswith(".tar.gz"):
             return self.tar
         raise AssertionError(url)
@@ -116,3 +116,31 @@ async def test_bad_tag_from_github(mod):
 def test_repo_from_config():
     assert UpdateModule(Context(Config.from_dict({"update": {"repo": "neko/drugi"}}))).repo == "neko/drugi"
     assert UpdateModule(Context(Config.from_dict({"update": {"repo": "x; rm -rf /"}}))).repo == "bagi002/daljinski"
+
+
+def asset(name, url):
+    return {"name": name, "browser_download_url": url}
+
+
+async def test_check_gives_apk_url(mod):
+    m, _ = mod
+    base = "https://github.com/bagi002/daljinski/releases/download/v9.0.0/"
+    m.fetch = FakeGitHub("v9.0.0", assets=[asset("Daljinski.apk", base + "Daljinski.apk"), asset("RCLin.apk", base + "RCLin.apk")])
+    assert (await m.check())["apk_url"] == base + "RCLin.apk"
+    m.fetch = FakeGitHub("v9.0.0", assets=[asset("Daljinski.apk", base + "Daljinski.apk")])
+    assert (await m.check(force=True))["apk_url"] == base + "Daljinski.apk"
+    m.fetch = FakeGitHub("v9.0.0", assets=[asset("RCLin.apk", "https://zlo.example/RCLin.apk")])
+    assert (await m.check(force=True))["apk_url"] is None
+
+
+async def test_poll_announces_new_release_once(mod):
+    m, _ = mod
+    events = []
+    m.ctx.bind_hub(lambda name, data: events.append((name, data)), lambda: 1)
+    m.fetch = FakeGitHub("v9.0.0")
+    await m.poll()
+    await m.poll()
+    assert [(n, d["latest"]) for n, d in events] == [("update.available", "9.0.0")]
+    m.fetch = FakeGitHub("v9.1.0")
+    await m.poll()  # poll ne koristi zapamćen odgovor
+    assert [d["latest"] for _, d in events] == ["9.0.0", "9.1.0"]

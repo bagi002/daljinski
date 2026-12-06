@@ -67,19 +67,10 @@ fun AppUpdateBanner(modifier: Modifier = Modifier) {
     }
 }
 
-/** Stanje ažuriranja servisa na računaru (preživi ponovno spajanje i povratak na ekran). */
-private object PcUpdateStore {
-    /** Rezultat update.check za trenutnu vezu. */
-    val check = MutableStateFlow<Pair<String, String>?>(null) // (current, latest)
-    /** Na koju verziju se računar ažurira, dok ne javi da je gotov. */
-    val installing = MutableStateFlow<String?>(null)
-    val message = MutableStateFlow<String?>(null)
-}
-
 /**
- * Traka „Servis na računaru je zastario“ sa dugmetom koje ga ažurira sa GitHub-a.
- * Provjera se radi pri svakoj novoj vezi; poslije ažuriranja servis se restartuje,
- * telefon se sam ponovo spoji i nova provjera potvrdi verziju.
+ * Traka „Nova verzija servisa“ sa dugmetom koje ažurira računar sa GitHub-a.
+ * Podatke puni [UpdateWatcher] (pri svakoj vezi i kad računar javi novo izdanje);
+ * poslije ažuriranja servis se restartuje, telefon se sam ponovo spoji i provjera potvrdi verziju.
  */
 @Composable
 fun PcUpdateBanner(remote: Remote, modifier: Modifier = Modifier) {
@@ -89,25 +80,6 @@ fun PcUpdateBanner(remote: Remote, modifier: Modifier = Modifier) {
     var confirm by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(remote) {
-        remote.connections.collect {
-            try {
-                val r = remote.call("update.check", timeoutMs = 30_000)
-                val current = r.string("current") ?: return@collect
-                val latest = r.string("latest") ?: return@collect
-                PcUpdateStore.check.value = if (r.bool("available") == true) current to latest else null
-                val target = PcUpdateStore.installing.value
-                if (target != null && !isNewer(target, current)) {
-                    PcUpdateStore.installing.value = null
-                    PcUpdateStore.message.value = t("Računar je ažuriran na $current.", "The computer was updated to $current.")
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // bez interneta na računaru ili stariji servis: bez trake
-            }
-        }
-    }
     // Ako se računar ne javi sa novom verzijom za par minuta, nešto nije u redu.
     LaunchedEffect(installing) {
         val target = installing ?: return@LaunchedEffect

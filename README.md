@@ -160,6 +160,7 @@ i dalje rade normalno. Ako ipak želiš staro ponašanje, obriši
 
 - **Ažuriranje računara:** `cd ~/daljinski && git pull && ./pc/install/install.sh`
 - **Ažuriranje telefona:** preuzmi novi APK sa linka iznad i instaliraj ga preko starog
+- Najlakše: računar svakih 5 minuta provjeri GitHub i javi telefonu kad ima nova verzija, za računar i za aplikaciju. Na početnom ekranu se pojave trake sa dugmadima **Ažuriraj** i **Preuzmi**.
 - **Uklanjanje:** `~/daljinski/pc/install/uninstall.sh --purge`, pa obriši aplikaciju sa telefona
 </details>
 

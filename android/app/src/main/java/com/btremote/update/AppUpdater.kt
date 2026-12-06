@@ -116,6 +116,23 @@ class AppUpdater(private val context: Context, private val currentVersion: Strin
         }
     }
 
+    /**
+     * Izdanje koje je javio računar (on provjerava GitHub svakih 5 minuta).
+     * Link se prihvata samo sa GitHub-a ovog projekta.
+     */
+    fun offer(version: String, apkUrl: String?, notes: String) {
+        if (!isNewer(version, currentVersion)) return
+        val current = _available.value
+        if (current != null && !isNewer(version, current.version) && current.apkUrl != null) return
+        val url = apkUrl?.takeIf { it.startsWith("https://github.com/$GITHUB_REPO/") }
+        prefs.edit()
+            .putString(KEY_VERSION, version)
+            .putString(KEY_URL, url)
+            .putString(KEY_NOTES, notes.take(2000))
+            .apply()
+        _available.value = Release(version, url, notes)
+    }
+
     private fun fetchLatest(): Release? {
         val conn = URL("https://api.github.com/repos/$GITHUB_REPO/releases/latest").openConnection() as HttpURLConnection
         try {

@@ -35,6 +35,7 @@ class App : Application() {
         bluetooth = AndroidBluetooth(this)
         connection = ConnectionManager(bluetooth, PrefsDeviceStore(this), appScope, BuildConfig.VERSION_NAME)
         holdLowLatencyWifiWhileConnected()
+        com.btremote.update.UpdateWatcher(connection, updater, appScope).start()
 
         // Veza radi dok je aplikacija u prvom planu, i još 30 s nakon što ode u pozadinu.
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
