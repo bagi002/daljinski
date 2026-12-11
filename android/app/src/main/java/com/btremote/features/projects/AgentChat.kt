@@ -67,7 +67,6 @@ import androidx.compose.ui.unit.sp
 import com.btremote.connection.Remote
 import com.btremote.i18n.t
 import com.btremote.protocol.RemoteException
-import com.btremote.protocol.bool
 import com.btremote.protocol.int
 import com.btremote.protocol.jsonArgs
 import com.btremote.protocol.string
@@ -79,6 +78,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 
 /** Stavka razgovora sa računara (modul chat). */
 data class ChatItem(
@@ -91,7 +92,11 @@ data class ChatItem(
     val output: String = "",
 )
 
-data class Approval(val id: String, val tool: String, val summary: String, val detail: String, val always: Boolean)
+/** Pitanje agenta sa ekrana terminala (dozvola, izbor u meniju). */
+data class AgentPrompt(val text: String, val options: List<String>, val selected: Int)
+
+/** /komanda agenta za prijedloge u polju za poruku. */
+data class SlashCommand(val name: String, val description: String, val hint: String)
 
 fun chatItem(o: JsonObject) = ChatItem(
     id = o.string("id").orEmpty(),
@@ -103,9 +108,22 @@ fun chatItem(o: JsonObject) = ChatItem(
     output = o.string("output").orEmpty(),
 )
 
-private fun approvals(o: JsonObject): List<Approval> = (o["approvals"] as? JsonArray)?.mapNotNull { it as? JsonObject }?.map {
-    Approval(it.string("id").orEmpty(), it.string("tool").orEmpty(), it.string("summary").orEmpty(), it.string("detail").orEmpty(), it.bool("always") == true)
-}.orEmpty()
+private fun prompt(o: JsonObject): AgentPrompt? = (o["prompt"] as? JsonObject)?.let { p ->
+    AgentPrompt(
+        p.string("text").orEmpty(),
+        (p["options"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.orEmpty(),
+        p.int("selected") ?: 0,
+    )
+}
+
+/** Prijedlozi dok se kuca /komanda (samo prva riječ, bez razmaka). */
+fun slashSuggestions(input: String, commands: List<SlashCommand>, max: Int = 8): List<SlashCommand> {
+    if (!input.startsWith("/") || input.contains(' ') || input.contains('\n')) return emptyList()
+    val q = input.lowercase()
+    val starts = commands.filter { it.name.lowercase().startsWith(q) }
+    val contains = commands.filter { it !in starts && q.length > 1 && it.name.lowercase().contains(q.drop(1)) }
+    return (starts + contains).filter { it.name.lowercase() != q }.take(max)
+}
 
 /** Ubaci novu ili zamijeni postojeću stavku (isti id). */
 fun MutableList<ChatItem>.upsert(item: ChatItem) {
@@ -114,15 +132,20 @@ fun MutableList<ChatItem>.upsert(item: ChatItem) {
 }
 
 /**
- * Razgovor sa AI agentom kao u VS Code-u: poruke, alati koje agent koristi, odobravanje.
- * Agent radi na računaru (modul chat); ekran se može napustiti i vratiti.
+ * Razgovor sa AI agentom kao u VS Code-u: poruke, alati koje agent koristi, pitanja agenta.
+ * Chat je pogled na agenta koji radi u terminalu (tmux) na računaru: ista sesija se vidi i
+ * u terminalu, a poruke i /komande se tamo „otkucaju“.
  */
 @Composable
 fun AgentChatView(remote: Remote, agent: String, agentName: String, path: String, onBack: () -> Unit, onTerminal: () -> Unit) {
     val runner = rememberActionRunner()
     val items = remember { mutableStateListOf<ChatItem>() }
-    var state by remember { mutableStateOf("idle") }
-    var pending by remember { mutableStateOf<List<Approval>>(emptyList()) }
+    var state by remember { mutableStateOf("stopped") }
+    var question by remember { mutableStateOf<AgentPrompt?>(null) }
+    var activity by remember { mutableStateOf("") }
+    var footer by remember { mutableStateOf("") }
+    var commands by remember { mutableStateOf<List<SlashCommand>?>(null) }
+    var commandsLoading by remember { mutableStateOf(false) }
     var chatId by remember { mutableStateOf<String?>(null) }
     var seq by remember { mutableStateOf(-1) }
     var loaded by remember { mutableStateOf(false) }
@@ -137,7 +160,9 @@ fun AgentChatView(remote: Remote, agent: String, agentName: String, path: String
         chatId = r.string("chat")
         seq = r.int("seq") ?: 0
         state = r.string("state") ?: "idle"
-        pending = approvals(r)
+        question = prompt(r)
+        activity = r.string("activity").orEmpty()
+        footer = r.string("footer").orEmpty()
         items.clear()
         (r["items"] as? JsonArray)?.mapNotNull { it as? JsonObject }?.forEach { items.add(chatItem(it)) }
         loaded = true
@@ -164,7 +189,9 @@ fun AgentChatView(remote: Remote, agent: String, agentName: String, path: String
             }
             seq = next
             state = ev.data.string("state") ?: state
-            pending = approvals(ev.data)
+            question = prompt(ev.data)
+            activity = ev.data.string("activity").orEmpty()
+            footer = ev.data.string("footer").orEmpty()
             (ev.data["item"] as? JsonObject)?.let { items.upsert(chatItem(it)) }
         }
     }
@@ -173,7 +200,7 @@ fun AgentChatView(remote: Remote, agent: String, agentName: String, path: String
         onDispose { CoroutineScope(Dispatchers.IO).launch { runCatching { remote.call("chat.leave", jsonArgs(*base)) } } }
     }
     // Na dno kad stigne nešto novo (i kad se pojavi traka za odobrenje).
-    LaunchedEffect(items.size, items.lastOrNull(), pending.size) {
+    LaunchedEffect(items.size, items.lastOrNull(), question) {
         if (items.isNotEmpty()) listState.animateScrollToItem(items.size - 1)
     }
 
@@ -186,11 +213,31 @@ fun AgentChatView(remote: Remote, agent: String, agentName: String, path: String
         }
     }
 
+    // /komande se učitaju kad se prvi put otkuca „/“.
+    LaunchedEffect(input.startsWith("/")) {
+        if (input.startsWith("/") && commands == null && !commandsLoading) {
+            commandsLoading = true
+            try {
+                val r = remote.call("chat.commands", jsonArgs(*base), timeoutMs = 30_000)
+                commands = (r["commands"] as? JsonArray)?.mapNotNull { it as? JsonObject }?.map {
+                    SlashCommand(it.string("name").orEmpty(), it.string("description").orEmpty(), it.string("hint").orEmpty())
+                }.orEmpty()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                commands = emptyList()
+            } finally {
+                commandsLoading = false
+            }
+        }
+    }
+    val suggestions = slashSuggestions(input, commands.orEmpty())
+
     if (confirmNew) {
         AlertDialog(
             onDismissRequest = { confirmNew = false },
             title = { Text(t("Novi razgovor?", "New conversation?")) },
-            text = { Text(t("$agentName počinje iz početka; ovaj razgovor se više ne prikazuje.", "$agentName starts fresh; this conversation is no longer shown.")) },
+            text = { Text(t("$agentName počinje iz početka (${if (agent == "codex") "/new" else "/clear"}).", "$agentName starts fresh (${if (agent == "codex") "/new" else "/clear"}).")) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmNew = false
@@ -221,46 +268,97 @@ fun AgentChatView(remote: Remote, agent: String, agentName: String, path: String
                 }
                 if (!loaded) {
                     CircularProgressIndicator(Modifier.align(Alignment.Center))
-                } else if (items.isEmpty()) {
+                } else if (items.isEmpty() && question == null) {
                     Text(
-                        t("Napiši šta $agentName treba da uradi u ovom folderu.", "Tell $agentName what to do in this folder."),
+                        when (state) {
+                            "stopped" -> t(
+                                "$agentName ne radi u ovom folderu. Prva poruka ga pokreće (u terminalu, pa se vidi i tamo).",
+                                "$agentName is not running in this folder. The first message starts it (in the terminal, so it shows there too).",
+                            )
+                            "starting" -> t("Pokrećem $agentName…", "Starting $agentName…")
+                            else -> t("Napiši šta $agentName treba da uradi u ovom folderu. / otvara komande.", "Tell $agentName what to do in this folder. / opens commands.")
+                        },
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.align(Alignment.Center).padding(32.dp),
                     )
                 }
             }
 
-            pending.firstOrNull()?.let { a ->
-                ApprovalBar(
-                    agentName, a,
-                    onAnswer = { allow, always ->
-                        runner.run { remote.call("chat.answer", jsonArgs(*base, "request_id" to a.id, "allow" to allow, "always" to always)) }
-                    },
-                )
+            question?.let { q ->
+                PromptBar(agentName, q, onChoose = { i -> runner.run { remote.call("chat.choose", jsonArgs(*base, "index" to i)) } })
             }
 
-            if (state == "working") {
+            if (state == "working" || state == "starting") {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    LinearProgressIndicator(Modifier.weight(1f))
-                    TextButton(onClick = { runner.run { remote.call("chat.interrupt", jsonArgs(*base)) } }) {
-                        Icon(Icons.Filled.Stop, contentDescription = null)
-                        Text(t("Zaustavi", "Stop"))
+                    Column(Modifier.weight(1f)) {
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                        if (activity.isNotBlank()) {
+                            Text(activity, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    if (state == "working" && question == null) {
+                        TextButton(onClick = { runner.run { remote.call("chat.interrupt", jsonArgs(*base)) } }) {
+                            Icon(Icons.Filled.Stop, contentDescription = null)
+                            Text(t("Zaustavi", "Stop"))
+                        }
                     }
                 }
+            }
+
+            if (suggestions.isNotEmpty()) {
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp).heightIn(max = 260.dp),
+                ) {
+                    LazyColumn {
+                        items(suggestions, key = { it.name }) { c ->
+                            Column(
+                                Modifier.fillMaxWidth().clickable { input = c.name + " " }.padding(horizontal = 12.dp, vertical = 8.dp),
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(c.name, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold)
+                                    if (c.hint.isNotBlank()) {
+                                        Spacer(Modifier.size(8.dp))
+                                        Text(c.hint, fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
+                                if (c.description.isNotBlank()) {
+                                    Text(c.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                    }
+                }
+            } else if (input.startsWith("/") && !input.contains(' ') && commandsLoading) {
+                LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 8.dp))
             }
 
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.Bottom) {
                 OutlinedTextField(
                     value = input,
                     onValueChange = { input = it },
-                    placeholder = { Text(t("Poruka za $agentName", "Message $agentName")) },
+                    placeholder = { Text(t("Poruka ili /komanda", "Message or /command")) },
                     maxLines = 6,
                     modifier = Modifier.weight(1f),
                 )
                 Spacer(Modifier.size(8.dp))
-                FilledIconButton(onClick = { send() }, enabled = state != "working" && input.isNotBlank() && loaded) {
+                FilledIconButton(onClick = { send() }, enabled = question == null && state != "starting" && input.isNotBlank() && loaded) {
                     Icon(Icons.AutoMirrored.Filled.Send, contentDescription = t("Pošalji", "Send"))
                 }
+            }
+            if (footer.isNotBlank()) {
+                // Režim rada agenta; kod Claude Code-a dodir mijenja režim (kao Shift+Tab).
+                Text(
+                    footer,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth()
+                        .clickable(enabled = agent == "claude") { runner.run { remote.call("chat.key", jsonArgs(*base, "key" to "mode")) } }
+                        .padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                )
             }
         }
     }
@@ -330,30 +428,31 @@ private fun ToolRow(item: ChatItem) {
 }
 
 @Composable
-private fun ApprovalBar(agentName: String, a: Approval, onAnswer: (allow: Boolean, always: Boolean) -> Unit) {
+private fun PromptBar(agentName: String, q: AgentPrompt, onChoose: (Int) -> Unit) {
     Surface(
         color = MaterialTheme.colorScheme.tertiaryContainer,
         shape = MaterialTheme.shapes.large,
         modifier = Modifier.fillMaxWidth().padding(8.dp),
     ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(t("$agentName traži dozvolu: ${a.tool}", "$agentName asks permission: ${a.tool}"), style = MaterialTheme.typography.titleSmall)
-            if (a.summary.isNotBlank()) Text(a.summary, fontFamily = FontFamily.Monospace, fontSize = 12.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            if (a.detail.isNotBlank() && a.detail != a.summary) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(t("$agentName pita", "$agentName asks"), style = MaterialTheme.typography.titleSmall)
+            if (q.text.isNotBlank()) {
                 Surface(color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.small) {
                     Text(
-                        a.detail,
+                        q.text,
                         fontFamily = FontFamily.Monospace,
                         fontSize = 11.sp,
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 160.dp).verticalScroll(rememberScrollState()).padding(8.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 180.dp).verticalScroll(rememberScrollState()).padding(8.dp),
                     )
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                OutlinedButton(onClick = { onAnswer(false, false) }) { Text(t("Odbij", "Deny")) }
-                Spacer(Modifier.weight(1f))
-                if (a.always) TextButton(onClick = { onAnswer(true, true) }) { Text(t("Uvijek", "Always")) }
-                Button(onClick = { onAnswer(true, false) }) { Text(t("Dozvoli", "Allow")) }
+            q.options.forEachIndexed { i, option ->
+                val modifier = Modifier.fillMaxWidth()
+                if (i == q.selected) {
+                    Button(onClick = { onChoose(i) }, modifier = modifier) { Text("${i + 1}. $option", maxLines = 3, overflow = TextOverflow.Ellipsis) }
+                } else {
+                    OutlinedButton(onClick = { onChoose(i) }, modifier = modifier) { Text("${i + 1}. $option", maxLines = 3, overflow = TextOverflow.Ellipsis) }
+                }
             }
         }
     }

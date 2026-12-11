@@ -1,0 +1,35 @@
+
+❯ Pokreni komandu date preko Basha i
+  zatim napravi fajl a.txt sa tekstom hi.
+
+  Ran 1 shell command
+
+● Write(a.txt)
+  ⎿  Wrote 1 line to a.txt
+      1 hi
+
+● Komanda date je vratila: Fri Dec 11 09:36:45 CET 2026
+
+  Napravio sam fajl /home/user/projekat/cc-try/a.txt u kome piše hi.
+
+✻ Sautéed for 3s · done 9:36 AM
+
+❯ Napravi fajl d.txt sa tekstom hi.
+
+● Write(d.txt)
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+ Create file
+ d.txt
+
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+  1 hi
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+
+ Do you want to create d.txt?
+ ❯ 1. Yes
+   2. Yes, and switch to accept edits (auto-approve file edits and common file commands) for this
+      session (shift+tab)
+   3. No
+
+ Esc to cancel · Tab to amend · ctrl+x r to report unwanted prompt

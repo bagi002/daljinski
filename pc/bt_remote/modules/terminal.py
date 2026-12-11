@@ -468,10 +468,9 @@ class TerminalModule(Module):
                 command = agent_command(agent)
                 session = tmux_session(agent, folder)
                 _, home, env = self._env()
-                cmd = [
-                    "tmux", "new-session", "-A", "-s", session, "-c", str(folder), *command,
-                    ";", "set-option", "-t", session, "status", "off",
-                ]
+                from .chat import tmux_start_command
+
+                cmd = tmux_start_command(session, folder, command)
                 term = Terminal(self, key[0], cols, rows, sid, tmux=session)
                 await term.start(cmd, str(folder), env)
                 remember_recent(folder)

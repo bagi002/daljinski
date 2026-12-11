@@ -26,4 +26,15 @@ class ChatTest {
         list.upsert(ChatItem("2", "text", text = "x"))
         assertEquals(listOf("done", ""), list.map { it.status })
     }
+
+    @Test
+    fun slashSuggestionsFilterByPrefix() {
+        val cmds = listOf(SlashCommand("/compact", "", ""), SlashCommand("/clear", "", ""), SlashCommand("/model", "", ""), SlashCommand("/code-review", "", ""))
+        assertEquals(listOf("/compact", "/clear", "/code-review"), slashSuggestions("/c", cmds).map { it.name })
+        assertEquals(listOf("/compact", "/code-review"), slashSuggestions("/co", cmds).map { it.name })
+        assertEquals(listOf("/model"), slashSuggestions("/del", cmds).map { it.name })
+        assertEquals(emptyList<SlashCommand>(), slashSuggestions("/compact", cmds))
+        assertEquals(emptyList<SlashCommand>(), slashSuggestions("/compact sad", cmds))
+        assertEquals(emptyList<SlashCommand>(), slashSuggestions("zdravo", cmds))
+    }
 }

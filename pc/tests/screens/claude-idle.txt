@@ -1,0 +1,35 @@
+
+ ▐▛███▛█   Claude Code v2.1.337
+▝▜██████▀  Opus 5.5 with medium effort · Claude Pro
+ ▝▝   ▝▝   /home/user/projekat/cc-try
+
+
+❯ Pokreni komandu date preko Basha i
+  zatim napravi fajl a.txt sa tekstom hi.
+
+  Ran 1 shell command
+
+● Write(a.txt)
+  ⎿  Wrote 1 line to a.txt
+      1 hi
+
+● Komanda date je vratila: Fri Dec 11 09:36:45 CET 2026
+
+  Napravio sam fajl /home/user/projekat/cc-try/a.txt u kome piše hi.
+
+✻ Sautéed for 3s · done 9:36 AM
+
+
+
+
+
+
+
+
+
+
+                                                          ✘ Auto-update failed · Run claude doctor
+────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ 
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · ? for shortcuts

@@ -138,11 +138,13 @@ Bluetooth; sa Bluetooth-a svakih 15 s pokuša preći na Wi‑Fi, a na Wi‑Fi-ju
 | `projects.agents` | opc. `path` | `{"agents":[{"id","name","available","running","chat"}],"editors":[{"id","name","available"}]}` |
 | `projects.open_editor` | `path`, opc. `editor` (`code`, `cursor`) | `{"path","editor"}`: editor na računaru (`projects.open_vscode` = isto sa `code`) |
 | `projects.close_agent` | `agent`, `path` | `{"closed"}`: gasi tmux sesiju agenta |
-| `chat.open` | `agent` (`claude`), `path` | `{"chat","seq","state","approvals","items","session"}`: razgovor sa agentom u folderu (bez terminala); nastavlja raniji |
-| `chat.send` | `agent`, `path`, `text` | `{"chat"}`: poruka agentu (pokrene ga ako ne radi) |
-| `chat.answer` | `agent`, `path`, `request_id`, `allow`, opc. `always` | `{}`: odgovor na zahtjev za odobrenje |
-| `chat.interrupt` / `chat.stop` / `chat.new` / `chat.leave` | `agent`, `path` | prekini odgovor / ugasi agenta / novi razgovor / telefon napustio ekran |
-| događaj `chat.event` | – | `{"chat","seq","state":"idle"|"working","approvals":[{"id","tool","summary","detail","always"}],"item"?}`; stavka: `{"id","kind":"user"|"text"|"tool"|"error"|"info","text"?,"name"?,"summary"?,"status"?,"output"?}`. Preskočen `seq` = telefon ponovo zove `chat.open`. |
+| `chat.open` | `agent` (`claude`/`codex`), `path` | `{"chat","seq","state","prompt","activity","footer","items","session"}`: chat nakačen na agenta u njegovoj tmux sesiji (isti kao u terminalu); razgovor iz zapisa agenta |
+| `chat.send` | `agent`, `path`, `text` | `{"chat"}`: poruka ili /komanda se otkuca u terminal agenta (pokrene ga ako ne radi; poruka čeka dok agent ne bude spreman) |
+| `chat.choose` | `agent`, `path`, `index` | `{}`: odgovor na pitanje agenta sa ekrana (strelice do opcije + Enter) |
+| `chat.key` | `agent`, `path`, `key` (`interrupt`/`escape`/`mode`) | `{}`: Esc ili Shift+Tab (režim rada) |
+| `chat.commands` | `agent`, `path` | `{"commands":[{"name","description","hint"}]}`: /komande za prijedloge |
+| `chat.interrupt` / `chat.stop` / `chat.new` / `chat.leave` | `agent`, `path` | Esc / ugasi agenta (tmux sesiju) / novi razgovor (`/clear`, `/new`) / telefon napustio ekran |
+| događaj `chat.event` | – | `{"chat","seq","state":"stopped"|"starting"|"idle"|"working","prompt":{"text","options","selected"}|null,"activity","footer","item"?}`; stavka: `{"id","kind":"user"|"text"|"tool"|"error"|"info","text"?,"name"?,"summary"?,"status"?,"output"?}`. Preskočen `seq` = telefon ponovo zove `chat.open`. |
 | događaj `terminal.screen` | – | `{"seq","full","cols","rows","lines":[[y,[[tekst,fg,bg,flags]...]]...],"history":[...],"cursor":[x,y],"cursor_visible","app_cursor","alternate","title","alive","sid"}`. Ide samo telefonu čiji je terminal. Boje su hex bez `#` (prazno = podrazumijevana), flags: 1 bold, 2 kurziv, 4 podvučeno, 8 obrnuto. Ako `seq` preskoči, telefon traži `terminal.refresh`. |
 | `update.check` | `force?` | `{"current","latest","available","notes","installing","apk_url"}` (GitHub se pamti 2 min; `apk_url` je APK istog izdanja, za telefon) |
 | događaj `update.available` | – | isti podaci kao `update.check`; računar provjerava GitHub svakih 5 min i javlja kad izađe novo izdanje |

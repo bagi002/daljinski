@@ -1,23 +1,29 @@
-"""Modul chat: razgovor sa AI agentom u folderu projekta, bez terminala (kao chat u VS Code-u).
+"""Modul chat: razgovor sa AI agentom kao u VS Code-u, nakačen na agenta u terminalu.
 
-Agent radi „bez ekrana“ i šalje strukturirane događaje (Claude Code: stream-json). Modul ih
-prevodi u zajednički oblik stavki razgovora i šalje telefonu:
+Agent (Claude Code, Codex) radi u svojoj tmux sesiji, istoj koju telefon otvara kao terminal
+(terminal.open sa agent i cwd). Chat je samo drugi pogled na tu sesiju:
 
-  {"id", "kind": "user"|"text"|"tool"|"error"|"info", ...}
+* razgovor se čita iz zapisa koji agent sam vodi (Claude Code: ~/.claude/projects/…/<id>.jsonl,
+  Codex: ~/.codex/sessions/…/rollout-*.jsonl) i prevodi u stavke razgovora;
+* poruka sa telefona se „otkuca“ u terminal agenta (zato rade i /komande);
+* pitanja agenta (dozvola za alat, izbor u meniju) čitaju se sa ekrana terminala, a odgovor
+  je pomjeranje na izabranu opciju i Enter.
+
+Stavka razgovora: {"id", "kind": "user"|"text"|"tool"|"error"|"info", ...}
     user/text/error/info: "text"
     tool: "name", "summary", "status" (running|done|error|denied), "output"
 
-open       -> {chat, seq, state, approvals, items}: zakači se na razgovor (agent + folder)
-send       -> pošalji poruku (pokrene agenta ako ne radi; nastavlja raniji razgovor)
-answer     -> odgovor na zahtjev za odobrenje (allow, always)
-interrupt  -> prekini trenutni odgovor
-stop       -> ugasi agenta (razgovor ostaje, nastavlja se sljedećom porukom)
-new        -> novi razgovor
-leave      -> telefon napustio ekran (bez događaja)
+open      -> {chat, seq, state, prompt, activity, footer, items, agent, path}
+send      -> poruka (ili /komanda) agentu; pokrene agenta ako ne radi
+choose    -> odgovor na pitanje agenta (index opcije)
+key       -> poseban taster: interrupt (Esc), mode (Shift+Tab)
+new       -> novi razgovor (/clear, /new)
+stop      -> ugasi agenta (i njegov terminal)
+commands  -> /komande agenta za prijedloge
+leave     -> telefon napustio ekran
 
-Događaj chat.event: {chat, seq, state, approvals, item?}. Ako telefonu `seq` preskoči, ponovo
-pozove open. Razgovor se pamti (~/.local/share/bt-remote/chats.json) i nastavlja i poslije
-restarta servisa; stare poruke se čitaju iz zapisa samog agenta.
+Događaj chat.event: zaglavlje (chat, seq, state, prompt, activity, footer) i opc. item. Ako
+telefonu `seq` preskoči, ponovo pozove open. state: stopped (agent ne radi), starting, idle, working.
 """
 
 from __future__ import annotations
@@ -27,15 +33,17 @@ import glob
 import hashlib
 import json
 import os
-import signal
+import re
+import shutil
+import time
 import uuid
-from collections import deque
 from pathlib import Path
 from typing import Any
 
 from ..context import current_device
 from ..errors import ActionFailed, BadArgs, NotReady
 from ..module import Module, action
+from ..proc import run
 from . import projects
 
 MAX_ITEMS = 400
@@ -44,11 +52,14 @@ MAX_TEXT = 20_000
 MAX_OUTPUT = 4_000
 MAX_DETAIL = 3_000
 MAX_MESSAGE = 50_000
-# Agent bez ijednog telefona koji ga gleda gasi se poslije ovoliko mirovanja (razgovor ostaje).
-IDLE_STOP_S = 30 * 60
-STREAM_LIMIT = 32 * 1024 * 1024
+MAX_PROMPT_TEXT = 3_000
+POLL_S = 0.5
+START_TIMEOUT_S = 40.0
+COMMANDS_TTL_S = 600.0
+# Veličina terminala agenta koji pokrene chat (dok se telefon ne zakači kao terminal).
+START_COLS, START_ROWS = 110, 40
 
-CHAT_AGENTS = {"claude"}
+CHAT_AGENTS = {"claude", "codex"}
 
 
 def chat_id(agent: str, folder: Path) -> str:
@@ -69,9 +80,9 @@ def _tool_output(content: Any) -> str:
         parts = []
         for c in content:
             if isinstance(c, dict):
-                if c.get("type") == "text":
+                if c.get("type") in ("text", "input_text", "output_text"):
                     parts.append(str(c.get("text", "")))
-                elif c.get("type") == "image":
+                elif c.get("type") in ("image", "input_image"):
                     parts.append("[slika]")
         return "\n".join(parts)
     return "" if content is None else str(content)
@@ -110,7 +121,7 @@ def tool_summary(name: str, inp: dict, folder: Path) -> str:
 
 
 def tool_detail(name: str, inp: dict) -> str:
-    """Više detalja za odobrenje: cijela komanda, sadržaj ili izmjena fajla."""
+    """Više detalja o alatu: cijela komanda, sadržaj ili izmjena fajla."""
     if not isinstance(inp, dict):
         return ""
     if name == "Bash":
@@ -124,53 +135,316 @@ def tool_detail(name: str, inp: dict) -> str:
     return _short(json.dumps(inp, ensure_ascii=False, indent=1), MAX_DETAIL)
 
 
-class ClaudeAdapter:
-    """Claude Code u stream-json režimu; odobrenja idu preko stdio kontrolnih poruka."""
+# --- ekran terminala ----------------------------------------------------------------
+
+_FOOTER = re.compile(r"(?i)esc to cancel|enter to confirm|press enter|enter to select|esc back|enter continue|esc to (?:exit|go back|close)")
+_NUM_OPT = re.compile(r"^(\s*)([❯›>]\s*)?(\d{1,2})\.\s+(\S.*)$")
+_CURSOR_OPT = re.compile(r"^(\s*)([❯›])\s+(\S.*)$")
+_SEPARATOR = re.compile(r"^\s*[─━═]{10,}\s*$")
+_DECOR = re.compile(r"^\s*[╌┄┈─━═]{10,}\s*$")
+_HINT = re.compile(r"\s+\((?:[a-z]|esc|shift\+tab|tab)\)$")
+
+
+def _indent(line: str) -> int:
+    return len(line) - len(line.lstrip())
+
+
+def parse_prompt(lines: list[str]) -> dict | None:
+    """Pitanje agenta na dnu ekrana: {"text", "options": [..], "selected"} ili None.
+
+    Prepoznaje menije oba agenta: numerisane opcije („❯ 1. Yes“, „› 1. Yes, proceed (y)“) i
+    one bez brojeva („❯ No, exit“ / „  Yes, I trust this folder“), sa redom pomoći ispod
+    („Esc to cancel“, „Press enter to confirm or esc to cancel“, „Enter to confirm“).
+    """
+    lines = [line.rstrip() for line in lines]
+    while lines and not lines[-1].strip():
+        lines.pop()
+    footer = None
+    seen = 0
+    for i in range(len(lines) - 1, -1, -1):
+        if not lines[i].strip():
+            continue
+        if _FOOTER.search(lines[i]):
+            footer = i
+            break
+        seen += 1
+        if seen >= 4:
+            return None
+    if footer is None:
+        return None
+
+    i = footer - 1
+    while i >= 0 and not lines[i].strip():
+        i -= 1
+    bottom = i
+    options: list[tuple[int, str, bool]] = []  # (red, tekst, izabrana)
+    numbered = False
+    num_indent = None
+    # Numerisane opcije, odozdo prema gore; redovi dublje uvučeni od broja su nastavak opcije.
+    j = bottom
+    cont: list[str] = []
+    while j >= 0:
+        line = lines[j]
+        m = _NUM_OPT.match(line)
+        if m:
+            numbered = True
+            num_indent = len(m.group(1)) + len(m.group(2) or "")
+            text = " ".join([m.group(4).strip(), *reversed(cont)])
+            options.append((j, text, bool(m.group(2) and m.group(2).strip())))
+            cont = []
+        elif not line.strip():
+            if not numbered:
+                break
+        elif numbered and num_indent is not None and _indent(line) >= num_indent + 2:
+            cont.append(line.strip())
+        elif not numbered and j > bottom - 12:
+            # Prije prve opcije (odozdo) mogu biti samo nastavci; ako ih je previše, nije meni.
+            cont.append(line.strip())
+        else:
+            break
+        j -= 1
+    if numbered:
+        options.reverse()
+        top = options[0][0]
+        nums = [int(_NUM_OPT.match(lines[r]).group(3)) for r, _, _ in options]
+        if nums != list(range(1, len(nums) + 1)) or len(options) < 2:
+            return None
+    else:
+        # Meni bez brojeva: red sa kursorom i susjedi sa tekstom u istoj koloni.
+        r0 = next((r for r in range(bottom, max(-1, bottom - 12), -1) if _CURSOR_OPT.match(lines[r])), None)
+        if r0 is None:
+            return None
+        m = _CURSOR_OPT.match(lines[r0])
+        col = m.start(3)
+        rows = [r0]
+        r = r0 - 1
+        while r >= 0 and lines[r].strip() and _indent(lines[r]) == col:
+            rows.insert(0, r)
+            r -= 1
+        r = r0 + 1
+        while r <= bottom and lines[r].strip() and _indent(lines[r]) == col:
+            rows.append(r)
+            r += 1
+        if len(rows) < 2:
+            return None
+        options = [(r, lines[r][col:].strip() if r != r0 else m.group(3).strip(), r == r0) for r in rows]
+        top = rows[0]
+
+    # Tekst pitanja: redovi iznad opcija do separatora ili dva prazna reda zaredom.
+    text_lines: list[str] = []
+    r = top - 1
+    while r >= 0 and not lines[r].strip():
+        r -= 1
+    while r >= 0 and len(text_lines) < 30:
+        line = lines[r]
+        if _SEPARATOR.match(line):
+            break
+        if not line.strip():
+            if r == 0 or not lines[r - 1].strip():
+                break
+            text_lines.insert(0, "")
+        elif not _DECOR.match(line):
+            text_lines.insert(0, line)
+        r -= 1
+    margin = min((_indent(x) for x in text_lines if x.strip()), default=0)
+    text = "\n".join(x[margin:] for x in text_lines).strip()
+    selected = next((n for n, (_, _, sel) in enumerate(options) if sel), 0)
+    return {
+        "text": _short(text, MAX_PROMPT_TEXT),
+        "options": [_HINT.sub("", o[1]) for o in options],
+        "selected": selected,
+    }
+
+
+def _input_line(lines: list[str]) -> int | None:
+    """Red polja za poruku: počinje sa ❯/› odmah ispod separatora."""
+    for i in range(len(lines) - 1, 0, -1):
+        if re.match(r"^[❯›>](\s|$)", lines[i]) and _SEPARATOR.match(lines[i - 1]):
+            return i
+    return None
+
+
+def input_ready(lines: list[str]) -> bool:
+    """Agent čeka unos (vidi se polje za poruku)."""
+    return _input_line(lines) is not None
+
+
+# „✻ Thinking… (12s · ↓ 1.2k tokens)“, „• Working (3s • esc to interrupt)“
+_SPINNER = re.compile(r"^[·✢✳✶✻✽✺*•◦⠁-⣿]\s+\S.*\((?:\d+[hms] ?)+")
+
+
+def screen_activity(lines: list[str]) -> str:
+    """Red iznad polja za poruku koji kaže šta agent upravo radi."""
+    i = _input_line(lines)
+    if i is None:
+        return ""
+    for line in reversed(lines[max(0, i - 12) : i - 1]):
+        s = line.strip()
+        if _SPINNER.match(s):
+            return s[:200]
+    return ""
+
+
+def screen_working(lines: list[str]) -> bool:
+    return any(re.search(r"(?i)esc to interrupt", line) for line in lines[-8:])
+
+
+def screen_footer(lines: list[str]) -> str:
+    """Red ispod polja za poruku (režim rada, model...)."""
+    for i in range(len(lines) - 1, 0, -1):
+        if _SEPARATOR.match(lines[i]):
+            rest = [x.strip() for x in lines[i + 1 :] if x.strip()]
+            return rest[0][:200] if rest else ""
+    return ""
+
+
+# --- tmux ---------------------------------------------------------------------------
+
+
+class Tmux:
+    """Rad sa tmux sesijom agenta (u testovima se mijenja lažnom)."""
+
+    async def exists(self, name: str) -> bool:
+        try:
+            await run(["tmux", "has-session", "-t", f"={name}"], timeout=5.0)
+            return True
+        except ActionFailed:
+            return False
+
+    async def pane_pid(self, name: str) -> int | None:
+        try:
+            out = await run(["tmux", "display-message", "-p", "-t", f"={name}:", "#{pane_pid}"], timeout=5.0)
+            return int(out.strip())
+        except (ActionFailed, ValueError):
+            return None
+
+    async def capture(self, name: str) -> list[str]:
+        try:
+            out = await run(["tmux", "capture-pane", "-p", "-J", "-t", f"={name}:"], timeout=5.0)
+        except ActionFailed:
+            return []
+        return out.split("\n")
+
+    async def start(self, name: str, folder: Path, command: list[str]) -> None:
+        env = dict(os.environ)
+        env.pop("INVOCATION_ID", None)
+        env.pop("JOURNAL_STREAM", None)
+        env.setdefault("TERM", "xterm-256color")
+        env.setdefault("COLORTERM", "truecolor")
+        proc = await asyncio.create_subprocess_exec(
+            *tmux_start_command(name, folder, command, detached=True), cwd=str(folder), env=env,
+            stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE,
+        )
+        try:
+            _, err = await asyncio.wait_for(proc.communicate(), 15)
+        except asyncio.TimeoutError:
+            proc.kill()
+            raise ActionFailed("tmux se nije pokrenuo na vrijeme") from None
+        if proc.returncode != 0:
+            raise ActionFailed(f"agent se ne može pokrenuti: {err.decode(errors='replace').strip()}")
+
+    async def paste(self, name: str, text: str) -> None:
+        buf = f"rclin-{uuid.uuid4().hex[:8]}"
+        proc = await asyncio.create_subprocess_exec(
+            "tmux", "load-buffer", "-b", buf, "-", stdin=asyncio.subprocess.PIPE,
+            stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE,
+        )
+        _, err = await proc.communicate(text.encode())
+        if proc.returncode != 0:
+            raise ActionFailed(f"tmux load-buffer: {err.decode(errors='replace').strip()}")
+        await run(["tmux", "paste-buffer", "-p", "-d", "-b", buf, "-t", f"={name}:"], timeout=5.0)
+
+    async def keys(self, name: str, *keys: str) -> None:
+        await run(["tmux", "send-keys", "-t", f"={name}:", *keys], timeout=5.0)
+
+    async def kill(self, name: str) -> None:
+        try:
+            await run(["tmux", "kill-session", "-t", f"={name}"], timeout=5.0)
+        except ActionFailed:
+            pass
+
+
+def tmux_start_command(name: str, folder: Path, command: list[str], detached: bool = False) -> list[str]:
+    """tmux sesija agenta; tmux server (ako se tek pali) radi kao zaseban systemd posao,
+    pa restart servisa bt-remote ne gasi agente koji rade."""
+    cmd = ["tmux", "new-session"]
+    if detached:
+        cmd += ["-d", "-x", str(START_COLS), "-y", str(START_ROWS)]
+    else:
+        cmd += ["-A"]
+    cmd += ["-s", name, "-c", str(folder), *command, ";", "set-option", "-t", name, "status", "off"]
+    if shutil.which("systemd-run"):
+        cmd = ["systemd-run", "--user", "--scope", "--quiet", "--collect", f"--unit=rclin-tmux-{int(time.time() * 1000)}", *cmd]
+    return cmd
+
+
+def descendants(pid: int) -> list[int]:
+    """pid i svi njegovi potomci."""
+    children: dict[int, list[int]] = {}
+    for name in os.listdir("/proc"):
+        if not name.isdigit():
+            continue
+        try:
+            with open(f"/proc/{name}/stat", "rb") as f:
+                stat = f.read()
+        except OSError:
+            continue
+        fields = stat[stat.rfind(b")") + 2 :].split()
+        if len(fields) > 1:
+            children.setdefault(int(fields[1]), []).append(int(name))
+    out, todo = [], [pid]
+    while todo:
+        p = todo.pop()
+        out.append(p)
+        todo.extend(children.get(p, []))
+    return out
+
+
+# --- zapisi agenata -----------------------------------------------------------------
+
+
+class ClaudeAgent:
+    """Claude Code: sesija iz ~/.claude/sessions/<pid>.json, razgovor iz njenog .jsonl zapisa."""
+
+    new_command = "/clear"
 
     def __init__(self, chat: Chat):
         self.chat = chat
         self._blocks: dict[str, int] = {}
+        self.status: str | None = None
 
-    def command(self, binary: str, resume: str | None) -> list[str]:
-        cmd = [
-            binary, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
-            "--permission-prompt-tool", "stdio",
-        ]
-        if resume:
-            cmd += ["--resume", resume]
-        return cmd
+    def reset(self) -> None:
+        self._blocks.clear()
 
-    def hello(self) -> list[dict]:
-        return [{"type": "control_request", "request_id": f"rclin-{uuid.uuid4().hex[:8]}", "request": {"subtype": "initialize"}}]
+    def locate(self, pids: list[int]) -> tuple[str | None, Path | None]:
+        """(id sesije, putanja zapisa) agenta među procesima; status ide u self.status."""
+        self.status = None
+        for pid in pids:
+            try:
+                data = json.loads((projects.HOME / ".claude/sessions" / f"{pid}.json").read_text())
+            except (OSError, ValueError):
+                continue
+            session = data.get("sessionId")
+            if not isinstance(session, str):
+                continue
+            self.status = data.get("status") if isinstance(data.get("status"), str) else None
+            found = glob.glob(str(projects.HOME / ".claude/projects" / "*" / f"{glob.escape(session)}.jsonl"))
+            return session, (Path(found[0]) if found else None)
+        return None, None
 
-    def user_message(self, text: str) -> dict:
-        return {"type": "user", "message": {"role": "user", "content": text}}
+    def busy(self) -> bool | None:
+        if self.status is None:
+            return None
+        return self.status in ("busy", "waiting")
 
-    def interrupt(self) -> dict:
-        return {"type": "control_request", "request_id": f"rclin-{uuid.uuid4().hex[:8]}", "request": {"subtype": "interrupt"}}
-
-    def answer(self, approval: dict, allow: bool, always: bool) -> dict:
-        if allow:
-            response: dict[str, Any] = {"behavior": "allow", "updatedInput": approval["input"]}
-            if always and approval.get("suggestions"):
-                response["updatedPermissions"] = approval["suggestions"]
-        else:
-            response = {"behavior": "deny", "message": "Korisnik je odbio ovu radnju."}
-        return {"type": "control_response", "response": {"subtype": "success", "request_id": approval["id"], "response": response}}
-
-    def handle(self, o: dict, live: bool = True) -> None:
-        """Jedan red izlaza agenta (ili zapisa ranijeg razgovora, live=False)."""
+    def handle(self, o: dict) -> None:
         chat = self.chat
+        if o.get("isSidechain"):
+            return
         t = o.get("type")
-        if t == "system":
-            sub = o.get("subtype")
-            if sub == "init" and live and isinstance(o.get("session_id"), str):
-                chat.set_session(o["session_id"])
-            elif sub == "permission_denied" and o.get("tool_use_id"):
-                chat.update(str(o["tool_use_id"]), status="denied")
-        elif t == "assistant":
+        if t == "assistant":
             msg = o.get("message") or {}
-            mid = str(msg.get("id") or uuid.uuid4().hex)
+            mid = str(msg.get("id") or o.get("uuid") or uuid.uuid4().hex)
             for block in msg.get("content") or []:
                 if not isinstance(block, dict):
                     continue
@@ -185,17 +459,19 @@ class ClaudeAdapter:
                     chat.add({
                         "id": str(block.get("id")), "kind": "tool", "name": name,
                         "summary": _short(tool_summary(name, inp, chat.folder), 500),
-                        "status": "running" if live else "done", "output": "",
+                        "status": "running", "output": "",
                     })
         elif t == "user":
             if o.get("isMeta"):
                 return
+            uid = str(o.get("uuid") or uuid.uuid4().hex)
             content = (o.get("message") or {}).get("content")
             if isinstance(content, str):
-                # Zapis ranijeg razgovora: poruke korisnika (bez sistemskih umetaka u <...>).
-                if not live and content.strip() and not content.lstrip().startswith("<"):
-                    chat.add({"id": str(o.get("uuid") or uuid.uuid4().hex), "kind": "user", "text": _short(content, MAX_TEXT)})
+                text = self._user_text(content)
+                if text:
+                    chat.add({"id": uid, "kind": "user", "text": _short(text, MAX_TEXT)})
                 return
+            texts = []
             for block in content or []:
                 if not isinstance(block, dict):
                     continue
@@ -203,67 +479,285 @@ class ClaudeAdapter:
                     tid = str(block.get("tool_use_id"))
                     current = chat.get(tid)
                     status = "error" if block.get("is_error") else "done"
-                    if current is not None and current.get("status") == "denied":
+                    output = _tool_output(block.get("content"))
+                    if block.get("is_error") and re.search(r"(?i)user (?:doesn't want|rejected|denied)|permission", output):
                         status = "denied"
-                    chat.update(tid, status=status, output=_short(_tool_output(block.get("content")), MAX_OUTPUT))
-                elif block.get("type") == "text" and not live:
-                    text = str(block.get("text", ""))
-                    if text.strip() and not text.lstrip().startswith("<"):
-                        chat.add({"id": str(o.get("uuid") or uuid.uuid4().hex), "kind": "user", "text": _short(text, MAX_TEXT)})
-        elif t == "result" and live:
-            if o.get("is_error") or o.get("subtype") not in (None, "success"):
-                text = o.get("result") or o.get("subtype") or "greška"
-                chat.add({"id": uuid.uuid4().hex, "kind": "error", "text": _short(str(text), MAX_TEXT)})
-            chat.finish_turn()
-        elif t == "control_request" and live:
-            req = o.get("request") or {}
-            rid = str(o.get("request_id"))
-            if req.get("subtype") == "can_use_tool":
-                name = str(req.get("tool_name", "?"))
-                inp = req.get("input") or {}
-                chat.ask({
-                    "id": rid,
-                    "tool": name,
-                    "tool_use_id": req.get("tool_use_id"),
-                    "summary": _short(tool_summary(name, inp, chat.folder), 500),
-                    "detail": tool_detail(name, inp),
-                    "always": bool(req.get("permission_suggestions")),
-                    "input": inp,
-                    "suggestions": req.get("permission_suggestions") or [],
-                })
-            else:
-                chat.write({"type": "control_response", "response": {"subtype": "error", "request_id": rid, "error": "nije podržano"}})
+                    if current is not None:
+                        chat.update(tid, status=status, output=_short(output, MAX_OUTPUT))
+                elif block.get("type") == "text":
+                    text = self._user_text(str(block.get("text", "")))
+                    if text:
+                        texts.append(text)
+                elif block.get("type") == "image":
+                    texts.append("[slika]")
+            if texts:
+                chat.add({"id": uid, "kind": "user", "text": _short("\n".join(texts), MAX_TEXT)})
+        elif t == "system" and o.get("subtype") in ("api_error",):
+            chat.add({"id": str(o.get("uuid") or uuid.uuid4().hex), "kind": "error", "text": _short(str(o.get("content") or o.get("error") or "greška"), MAX_TEXT)})
 
-    def transcript(self, session: str) -> Path | None:
-        found = glob.glob(str(projects.HOME / ".claude/projects" / "*" / f"{glob.escape(session)}.jsonl"))
-        return Path(found[0]) if found else None
+    @staticmethod
+    def _user_text(content: str) -> str:
+        s = content.strip()
+        if not s:
+            return ""
+        m = re.match(r"<command-name>(/?[^<]*)</command-name>", s)
+        if m:
+            name = m.group(1).strip()
+            args = re.search(r"<command-args>(.*?)</command-args>", s, re.S)
+            name = name if name.startswith("/") else "/" + name
+            return f"{name} {args.group(1).strip()}".strip() if args else name
+        if s.startswith("<") or s.startswith("[Request interrupted"):
+            return ""
+        return content
+
+    async def commands(self) -> list[dict]:
+        """/komande: Claude Code ih javlja na početku rada u stream-json režimu."""
+        binary = projects.find_agent("claude")
+        if binary is None:
+            return []
+        proc = await asyncio.create_subprocess_exec(
+            binary, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
+            cwd=str(self.chat.folder), stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.DEVNULL, limit=32 * 1024 * 1024, start_new_session=True,
+        )
+        out: list[dict] = []
+        try:
+            assert proc.stdin is not None and proc.stdout is not None
+            proc.stdin.write(b'{"type":"control_request","request_id":"rclin-cmds","request":{"subtype":"initialize"}}\n')
+            await proc.stdin.drain()
+
+            async def read() -> None:
+                assert proc.stdout is not None
+                while True:
+                    line = await proc.stdout.readline()
+                    if not line:
+                        return
+                    try:
+                        o = json.loads(line)
+                    except ValueError:
+                        continue
+                    if o.get("type") == "control_response":
+                        resp = (o.get("response") or {}).get("response") or {}
+                        for c in resp.get("commands") or []:
+                            if isinstance(c, dict) and c.get("name") and not str(c["name"]).startswith("__"):
+                                out.append({"name": "/" + str(c["name"]), "description": str(c.get("description", ""))[:200],
+                                            "hint": str(c.get("argumentHint", ""))[:100]})
+                        return
+
+            await asyncio.wait_for(read(), 20)
+        except (asyncio.TimeoutError, OSError):
+            pass
+        finally:
+            if proc.returncode is None:
+                proc.kill()
+            await proc.wait()
+        names = {c["name"] for c in out}
+        for name, desc in CLAUDE_EXTRA_COMMANDS:
+            if name not in names:
+                out.append({"name": name, "description": desc, "hint": ""})
+        return out
 
 
-ADAPTERS = {"claude": ClaudeAdapter}
+CLAUDE_EXTRA_COMMANDS = [
+    ("/resume", "Resume a previous conversation"),
+    ("/status", "Show version, model, account and connectivity"),
+    ("/permissions", "Manage allow & deny tool permission rules"),
+    ("/memory", "Edit Claude memory files"),
+    ("/help", "Show help and available commands"),
+]
+
+CODEX_COMMANDS = [
+    ("/model", "choose what model and reasoning effort to use"),
+    ("/permissions", "choose what Codex is allowed to do"),
+    ("/new", "start a new chat during a conversation"),
+    ("/compact", "summarize conversation to prevent hitting the context limit"),
+    ("/diff", "show git diff (including untracked files)"),
+    ("/review", "review my current changes and find issues"),
+    ("/status", "show current session configuration and token usage"),
+    ("/plan", "switch to Plan mode"),
+    ("/goal", "set or view the goal for a long-running task"),
+    ("/init", "create an AGENTS.md file with instructions for Codex"),
+    ("/resume", "resume a saved chat"),
+    ("/fork", "fork the current chat"),
+    ("/mention", "mention a file"),
+    ("/fast", "2x speed, increased usage"),
+    ("/usage", "view account usage or use a usage limit reset"),
+    ("/skills", "use skills to improve how Codex performs specific tasks"),
+    ("/memories", "configure memory use and generation"),
+    ("/recap", "summarize the current conversation now"),
+    ("/rename", "rename the current thread"),
+    ("/export", "export the conversation as markdown"),
+    ("/worktree", "start or continue a conversation in a new worktree"),
+    ("/side", "start a side conversation"),
+    ("/agents", "open the agent command center"),
+    ("/hooks", "view and manage lifecycle hooks"),
+    ("/experimental", "toggle experimental features"),
+    ("/config", "configure Codex preferences"),
+    ("/pwd", "show the current working directory"),
+    ("/archive", "archive this session"),
+]
+
+
+class CodexAgent:
+    """Codex: razgovor iz rollout-*.jsonl fajla koji proces agenta drži otvoren."""
+
+    new_command = "/new"
+
+    def __init__(self, chat: Chat):
+        self.chat = chat
+        self.running_turn = False
+
+    def reset(self) -> None:
+        self.running_turn = False
+
+    def locate(self, pids: list[int]) -> tuple[str | None, Path | None]:
+        root = str(projects.HOME / ".codex/sessions") + "/"
+        found: list[str] = []
+        for pid in pids:
+            try:
+                fds = os.listdir(f"/proc/{pid}/fd")
+            except OSError:
+                continue
+            for fd in fds:
+                try:
+                    target = os.readlink(f"/proc/{pid}/fd/{fd}")
+                except OSError:
+                    continue
+                if target.startswith(root) and os.path.basename(target).startswith("rollout-") and target.endswith(".jsonl"):
+                    found.append(target)
+        if not found:
+            return None, None
+        path = max(set(found), key=lambda p: os.path.getmtime(p) if os.path.exists(p) else 0)
+        return os.path.basename(path), Path(path)
+
+    def busy(self) -> bool | None:
+        return self.running_turn
+
+    def handle(self, o: dict) -> None:
+        if o.get("type") != "event_msg":
+            return
+        p = o.get("payload") or {}
+        kind = p.get("type")
+        if kind == "task_started":
+            self.running_turn = True
+        elif kind in ("task_complete", "turn_aborted"):
+            self.running_turn = False
+            if kind == "turn_aborted":
+                self.chat.add({"id": uuid.uuid4().hex, "kind": "info", "text": "Prekinuto."})
+        elif kind == "error":
+            self.chat.add({"id": uuid.uuid4().hex, "kind": "error", "text": _short(str(p.get("message", "greška")), MAX_TEXT)})
+        elif kind in ("item_started", "item_completed"):
+            item = p.get("item")
+            if isinstance(item, dict):
+                self._item(item, done=kind == "item_completed")
+
+    @staticmethod
+    def _text(content: Any) -> str:
+        if isinstance(content, str):
+            return content
+        parts = []
+        for c in content or []:
+            if isinstance(c, dict) and isinstance(c.get("text"), str):
+                parts.append(c["text"])
+        return "\n".join(parts)
+
+    def _item(self, item: dict, done: bool) -> None:
+        chat = self.chat
+        t = item.get("type")
+        iid = str(item.get("id") or uuid.uuid4().hex)
+        if t == "UserMessage":
+            text = self._text(item.get("content"))
+            if text.strip() and done:
+                chat.add({"id": iid, "kind": "user", "text": _short(text, MAX_TEXT)})
+        elif t == "AgentMessage":
+            text = self._text(item.get("content"))
+            if text.strip() and done:
+                chat.add({"id": iid, "kind": "text", "text": _short(text, MAX_TEXT)})
+        elif t in ("Reasoning", "HookPrompt", "Plan"):
+            return
+        elif t == "ContextCompaction":
+            if done:
+                chat.add({"id": iid, "kind": "info", "text": "Razgovor je sažet."})
+        elif t == "CommandExecution":
+            cmd = item.get("command")
+            if isinstance(cmd, list):
+                cmd = cmd[2] if len(cmd) == 3 and cmd[1] in ("-lc", "-c") else " ".join(str(c) for c in cmd)
+            status = "running"
+            if done:
+                st = str(item.get("status", "")).lower()
+                code = item.get("exit_code")
+                status = "denied" if st == "declined" else "error" if st == "failed" or (isinstance(code, int) and code != 0) else "done"
+            chat.add({"id": iid, "kind": "tool", "name": "Bash", "summary": _short(str(cmd or ""), 500), "status": status,
+                      "output": _short(str(item.get("aggregated_output") or ""), MAX_OUTPUT)})
+        elif t in ("FileChange", "PatchApply"):
+            changes = item.get("changes")
+            paths: list[str] = []
+            diffs: list[str] = []
+            if isinstance(changes, dict):
+                changes = [{"path": k, **(v if isinstance(v, dict) else {})} for k, v in changes.items()]
+            for c in changes or []:
+                if isinstance(c, dict):
+                    paths.append(_rel(c.get("path"), chat.folder))
+                    if isinstance(c.get("diff") or c.get("unified_diff"), str):
+                        diffs.append(c.get("diff") or c.get("unified_diff"))
+            st = str(item.get("status", "")).lower()
+            status = "running" if not done else "denied" if st == "declined" else "error" if st == "failed" else "done"
+            chat.add({"id": iid, "kind": "tool", "name": "Edit", "summary": ", ".join(paths)[:500], "status": status,
+                      "output": _short("\n".join(diffs), MAX_OUTPUT)})
+        else:
+            name = str(item.get("tool") or item.get("name") or t or "?")
+            summary = ""
+            for key in ("query", "path", "url", "command", "server"):
+                if isinstance(item.get(key), str):
+                    summary = item[key]
+                    break
+            status = "done" if done else "running"
+            if done and (item.get("error") or str(item.get("status", "")).lower() == "failed"):
+                status = "error"
+            chat.add({"id": iid, "kind": "tool", "name": name, "summary": _short(summary, 500), "status": status, "output": ""})
+
+    async def commands(self) -> list[dict]:
+        return [{"name": n, "description": d, "hint": ""} for n, d in CODEX_COMMANDS]
+
+
+AGENT_KINDS = {"claude": ClaudeAgent, "codex": CodexAgent}
 
 
 class Chat:
-    """Jedan razgovor: agent u folderu, njegov proces i stavke razgovora."""
+    """Pogled na jednog agenta (agent + folder) u njegovoj tmux sesiji."""
 
-    def __init__(self, module: ChatModule, agent: str, folder: Path, session: str | None):
+    def __init__(self, module: ChatModule, agent: str, folder: Path):
         self.module = module
         self.agent = agent
         self.folder = folder
         self.id = chat_id(agent, folder)
-        self.session = session
-        self.adapter = ADAPTERS[agent](self)
+        from .terminal import tmux_session
+
+        self.session_name = tmux_session(agent, folder)
+        self.kind = AGENT_KINDS[agent](self)
         self.items: list[dict] = []
         self._index: dict[str, dict] = {}
-        self.approvals: dict[str, dict] = {}
-        self.state = "idle"  # idle | working
+        self.state = "stopped"
+        self.prompt: dict | None = None
+        self.activity = ""
+        self.footer = ""
+        self.ready = False
         self.seq = 0
         self.watchers: set[str] = set()
-        self.proc: asyncio.subprocess.Process | None = None
-        self._tasks: list[asyncio.Task] = []
-        self._stderr: deque[str] = deque(maxlen=40)
-        self._idle_timer: asyncio.TimerHandle | None = None
-        self.loaded = False
-        self._init_seen = False
+        self.transcript: Path | None = None
+        self.session: str | None = None
+        self._offset = 0
+        self._partial = b""
+        self._pending: list[str] = []
+        self._poll_task: asyncio.Task | None = None
+        self._starting_since: float | None = None
+        self._lock = asyncio.Lock()
+        self._header: tuple | None = None
+        self._commands: tuple[float, list[dict]] | None = None
+
+    @property
+    def tmux(self) -> Tmux:
+        return self.module.tmux
 
     # --- stavke -------------------------------------------------------------
 
@@ -272,8 +766,11 @@ class Chat:
 
     def add(self, item: dict) -> None:
         if item["id"] in self._index:
-            self._index[item["id"]].update(item)
-            self._emit(self._index[item["id"]])
+            current = self._index[item["id"]]
+            if all(current.get(k) == v for k, v in item.items()):
+                return
+            current.update(item)
+            self._emit(current)
             return
         self.items.append(item)
         self._index[item["id"]] = item
@@ -284,36 +781,20 @@ class Chat:
 
     def update(self, item_id: str, **fields: Any) -> None:
         item = self._index.get(item_id)
-        if item is not None:
+        if item is not None and any(item.get(k) != v for k, v in fields.items()):
             item.update(fields)
             self._emit(item)
 
-    def ask(self, approval: dict) -> None:
-        self.approvals[approval["id"]] = approval
-        self._emit()
-
-    def finish_turn(self) -> None:
-        self.state = "idle"
-        for item in self.items:
-            if item.get("kind") == "tool" and item.get("status") == "running":
-                item["status"] = "done"
-        self.approvals.clear()
-        self._emit()
-        self._schedule_idle_stop()
-
-    def set_session(self, session: str) -> None:
-        self._init_seen = True
-        if session != self.session:
-            self.session = session
-            self.module.save_session(self)
+    def _clear(self) -> None:
+        self.items.clear()
+        self._index.clear()
+        self.kind.reset()
 
     # --- telefon ------------------------------------------------------------
 
-    def public_approvals(self) -> list[dict]:
-        return [{k: a[k] for k in ("id", "tool", "summary", "detail", "always")} for a in self.approvals.values()]
-
     def header(self) -> dict:
-        return {"chat": self.id, "seq": self.seq, "state": self.state, "approvals": self.public_approvals()}
+        return {"chat": self.id, "seq": self.seq, "state": self.state, "prompt": self.prompt,
+                "activity": self.activity, "footer": self.footer}
 
     def snapshot(self) -> dict:
         return {**self.header(), "agent": self.agent, "path": str(self.folder), "session": self.session,
@@ -321,6 +802,8 @@ class Chat:
 
     def _emit(self, item: dict | None = None) -> None:
         self.seq += 1
+        if item is None:
+            self._header = (self.state, json.dumps(self.prompt), self.activity, self.footer)
         if not self.watchers:
             return
         data = self.header()
@@ -329,173 +812,191 @@ class Chat:
         for device in list(self.watchers):
             self.module.ctx.emit_to(device, "chat.event", data)
 
-    # --- proces -------------------------------------------------------------
+    def _emit_header_if_changed(self) -> None:
+        if (self.state, json.dumps(self.prompt), self.activity, self.footer) != self._header:
+            self._emit()
 
-    def write(self, obj: dict) -> None:
-        if self.proc is None or self.proc.stdin is None or self.proc.returncode is not None:
-            raise NotReady("agent ne radi")
-        self.proc.stdin.write((json.dumps(obj, ensure_ascii=False) + "\n").encode())
+    # --- praćenje agenta ------------------------------------------------------
 
-    @property
-    def running(self) -> bool:
-        return self.proc is not None and self.proc.returncode is None
+    def watch(self) -> None:
+        if self._poll_task is None or self._poll_task.done():
+            self._poll_task = asyncio.get_running_loop().create_task(self._poll_loop())
 
-    async def ensure_running(self) -> None:
-        if self.running:
-            return
-        binary = projects.find_agent(self.agent)
-        if binary is None:
-            raise NotReady(f"{projects.AGENTS[self.agent]} nije instaliran na računaru")
-        env = dict(os.environ)
-        env.pop("INVOCATION_ID", None)
-        env.pop("JOURNAL_STREAM", None)
-        env["TERM"] = "dumb"
-        self._stderr.clear()
-        self._init_seen = False
+    def unwatch_if_unused(self) -> None:
+        if not self.watchers and not self._pending and self._poll_task is not None:
+            self._poll_task.cancel()
+            self._poll_task = None
+
+    async def _poll_loop(self) -> None:
         try:
-            self.proc = await asyncio.create_subprocess_exec(
-                *self.adapter.command(binary, self.session),
-                cwd=str(self.folder), env=env, limit=STREAM_LIMIT, start_new_session=True,
-                stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
-            )
-        except OSError as e:
-            raise ActionFailed(f"agent se ne može pokrenuti: {e}") from None
-        self.module.log.info("chat: pokrenut %s u %s%s", self.agent, self.folder, " (nastavak)" if self.session else "")
-        proc = self.proc
-        self._tasks = [
-            asyncio.get_running_loop().create_task(self._read(proc)),
-            asyncio.get_running_loop().create_task(self._read_err(proc)),
-        ]
-        for msg in self.adapter.hello():
-            self.write(msg)
+            while self.watchers or self._pending:
+                try:
+                    await self.refresh()
+                except asyncio.CancelledError:
+                    raise
+                except Exception:
+                    self.module.log.exception("chat: greška pri praćenju agenta")
+                await asyncio.sleep(POLL_S)
+        finally:
+            if asyncio.current_task() is self._poll_task:
+                self._poll_task = None
 
-    async def _read(self, proc: asyncio.subprocess.Process) -> None:
-        assert proc.stdout is not None
-        while True:
-            try:
-                line = await proc.stdout.readline()
-            except (ValueError, asyncio.LimitOverrunError):
+    async def refresh(self) -> None:
+        """Jedan pogled na agenta: radi li, njegov zapis razgovora i ekran."""
+        async with self._lock:
+            await self._refresh()
+
+    async def _refresh(self) -> None:
+        if not await self.tmux.exists(self.session_name):
+            self.prompt, self.activity, self.footer, self.ready = None, "", "", False
+            if self._starting_since is not None and time.monotonic() - self._starting_since < 3:
+                self.state = "starting"
+            else:
+                if self._starting_since is not None or self._pending:
+                    self._starting_since = None
+                    if self._pending:
+                        self._pending.clear()
+                        self.add({"id": uuid.uuid4().hex, "kind": "error",
+                                  "text": f"{projects.AGENTS[self.agent]} se zatvorio prije nego što je primio poruku. Otvori terminal da vidiš zašto."})
+                self.state = "stopped"
+            self._emit_header_if_changed()
+            return
+        pane = await self.tmux.pane_pid(self.session_name)
+        pids = await asyncio.to_thread(descendants, pane) if pane else []
+        session, path = await asyncio.to_thread(self.kind.locate, pids)
+        if session != self.session or path != self.transcript:
+            if session != self.session:
+                self._clear()
+                self._emit()
+            self.session = session
+            self.transcript = path
+            self._offset = 0
+            self._partial = b""
+        if self.transcript is not None:
+            await asyncio.to_thread(self._read_transcript)
+
+        lines = await self.tmux.capture(self.session_name)
+        prompt = parse_prompt(lines)
+        self.prompt = prompt
+        self.ready = prompt is None and input_ready(lines)
+        self.footer = screen_footer(lines) if prompt is None else ""
+        busy = self.kind.busy()
+        working = screen_working(lines) or bool(busy)
+        self.activity = screen_activity(lines) if working else ""
+        if self._starting_since is not None:
+            if self.ready or prompt is not None:
+                self._starting_since = None
+            elif time.monotonic() - self._starting_since > START_TIMEOUT_S:
+                self._starting_since = None
+        if self._starting_since is not None:
+            self.state = "starting"
+        else:
+            self.state = "working" if working or prompt is not None else "idle"
+            if self.state == "idle":
+                for item in self.items:
+                    if item.get("kind") == "tool" and item.get("status") == "running":
+                        item["status"] = "done"
+                        self._emit(item)
+        self._emit_header_if_changed()
+        if self._pending and self.ready:
+            text = self._pending.pop(0)
+            await self._type(text)
+
+    def _read_transcript(self) -> None:
+        assert self.transcript is not None
+        try:
+            with self.transcript.open("rb") as f:
+                size = os.fstat(f.fileno()).st_size
+                if size < self._offset:
+                    self._offset, self._partial = 0, b""
+                    self._clear()
+                f.seek(self._offset)
+                data = f.read()
+        except OSError:
+            return
+        self._offset += len(data)
+        data = self._partial + data
+        lines = data.split(b"\n")
+        self._partial = lines.pop()
+        for line in lines:
+            if not line.strip():
                 continue
-            if not line:
-                break
             try:
                 obj = json.loads(line)
             except ValueError:
                 continue
             if isinstance(obj, dict):
                 try:
-                    self.adapter.handle(obj)
+                    self.kind.handle(obj)
                 except Exception:  # jedan čudan red ne smije srušiti razgovor
-                    self.module.log.exception("chat: ne mogu obraditi red agenta")
-        code = await proc.wait()
-        if proc is not self.proc:
-            return
-        if self.state == "working" or code not in (0, -signal.SIGTERM, -signal.SIGKILL):
-            tail = "\n".join(self._stderr).strip()
-            text = f"Agent se zatvorio (izlaz {code})." + (f"\n{_short(tail, MAX_OUTPUT)}" if tail else "")
-            self.add({"id": uuid.uuid4().hex, "kind": "error", "text": text})
-            if self.session and not self._init_seen:
-                # Raniji razgovor se ne može nastaviti (obrisan, drugi nalog...): počni novi.
-                self.session = None
-                self.module.save_session(self)
-                self.add({"id": uuid.uuid4().hex, "kind": "info",
-                          "text": "Raniji razgovor se ne može nastaviti; sljedeća poruka počinje novi."})
-        self.module.log.info("chat: %s u %s se zatvorio (izlaz %s)", self.agent, self.folder, code)
-        self.state = "idle"
-        self.approvals.clear()
-        self._emit()
+                    self.module.log.exception("chat: ne mogu obraditi red zapisa")
 
-    async def _read_err(self, proc: asyncio.subprocess.Process) -> None:
-        assert proc.stderr is not None
-        async for line in proc.stderr:
-            self._stderr.append(line.decode(errors="replace").rstrip())
+    # --- radnje -------------------------------------------------------------
+
+    async def _type(self, text: str) -> None:
+        await self.tmux.paste(self.session_name, text)
+        await asyncio.sleep(0.3)
+        await self.tmux.keys(self.session_name, "Enter")
+
+    async def start(self) -> None:
+        if await self.tmux.exists(self.session_name):
+            return
+        command = projects.agent_command(self.agent)
+        await self.tmux.start(self.session_name, self.folder, command)
+        self.module.log.info("chat: pokrenut %s u %s (tmux %s)", self.agent, self.folder, self.session_name)
+        self._starting_since = time.monotonic()
+        self.state = "starting"
+        self._emit()
 
     async def send(self, text: str) -> None:
-        self._cancel_idle_stop()
-        await self.ensure_running()
-        self.add({"id": uuid.uuid4().hex, "kind": "user", "text": text})
-        self.state = "working"
-        self.write(self.adapter.user_message(text))
-        self._emit()
+        await self.refresh()
+        if self.prompt is not None:
+            raise NotReady("agent čeka odgovor na pitanje iznad polja za poruku")
+        if self.state in ("stopped", "starting"):
+            if self.state == "stopped":
+                await self.start()
+            self._pending.append(text)
+            self.watch()
+            return
+        await self._type(text)
 
-    def answer(self, request_id: str, allow: bool, always: bool) -> None:
-        approval = self.approvals.pop(request_id, None)
-        if approval is None:
-            raise NotReady("ovaj zahtjev više ne čeka odgovor")
-        self.write(self.adapter.answer(approval, allow, always))
-        if not allow and approval.get("tool_use_id"):
-            self.update(str(approval["tool_use_id"]), status="denied")
-        self._emit()
+    async def choose(self, index: int) -> None:
+        await self.refresh()
+        if self.prompt is None:
+            raise NotReady("agent više ne čeka odgovor")
+        options = self.prompt["options"]
+        if not 0 <= index < len(options):
+            raise BadArgs("nepostojeća opcija")
+        delta = index - int(self.prompt.get("selected", 0))
+        keys = ["Down"] * delta if delta > 0 else ["Up"] * (-delta)
+        for k in keys:
+            await self.tmux.keys(self.session_name, k)
+        await self.tmux.keys(self.session_name, "Enter")
+        await asyncio.sleep(0.2)
+        await self.refresh()
 
-    def interrupt(self) -> None:
-        if self.running and self.state == "working":
-            self.write(self.adapter.interrupt())
+    async def key(self, name: str) -> None:
+        keys = {"interrupt": "Escape", "mode": "BTab", "escape": "Escape"}
+        if name not in keys:
+            raise BadArgs(f"nepoznat taster '{name}'")
+        if not await self.tmux.exists(self.session_name):
+            raise NotReady("agent ne radi")
+        await self.tmux.keys(self.session_name, keys[name])
+        await asyncio.sleep(0.2)
+        await self.refresh()
 
     async def stop(self) -> None:
-        self._cancel_idle_stop()
-        proc, self.proc = self.proc, None
-        for task in self._tasks:
-            task.cancel()
-        self._tasks = []
-        if proc is not None and proc.returncode is None:
-            try:
-                os.killpg(proc.pid, signal.SIGTERM)
-            except ProcessLookupError:
-                pass
-            try:
-                await asyncio.wait_for(proc.wait(), 5)
-            except asyncio.TimeoutError:
-                try:
-                    os.killpg(proc.pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
-                await proc.wait()
-        self.state = "idle"
-        self.approvals.clear()
-        self._emit()
+        self._pending.clear()
+        await self.tmux.kill(self.session_name)
+        await self.refresh()
 
-    def _schedule_idle_stop(self) -> None:
-        self._cancel_idle_stop()
-        if not self.watchers and self.running:
-            self._idle_timer = asyncio.get_running_loop().call_later(
-                IDLE_STOP_S, lambda: asyncio.get_running_loop().create_task(self._idle_stop()),
-            )
-
-    async def _idle_stop(self) -> None:
-        self._idle_timer = None
-        if not self.watchers and self.state == "idle":
-            await self.stop()
-
-    def _cancel_idle_stop(self) -> None:
-        if self._idle_timer is not None:
-            self._idle_timer.cancel()
-            self._idle_timer = None
-
-    def load_history(self) -> None:
-        """Poruke ranijeg razgovora iz zapisa agenta (poslije restarta servisa)."""
-        self.loaded = True
-        if not self.session or self.items:
-            return
-        path = self.adapter.transcript(self.session)
-        if path is None:
-            return
-        watchers, self.watchers = self.watchers, set()
-        try:
-            with path.open(errors="replace") as f:
-                for line in f:
-                    try:
-                        obj = json.loads(line)
-                    except ValueError:
-                        continue
-                    if isinstance(obj, dict):
-                        try:
-                            self.adapter.handle(obj, live=False)
-                        except Exception:
-                            continue
-        except OSError:
-            pass
-        finally:
-            self.watchers = watchers
+    async def commands(self) -> list[dict]:
+        if self._commands and time.monotonic() - self._commands[0] < COMMANDS_TTL_S:
+            return self._commands[1]
+        cmds = await self.kind.commands()
+        if cmds:
+            self._commands = (time.monotonic(), cmds)
+        return cmds
 
 
 class ChatModule(Module):
@@ -504,44 +1005,28 @@ class ChatModule(Module):
     def __init__(self, ctx):
         super().__init__(ctx)
         self.chats: dict[str, Chat] = {}
+        self.tmux = Tmux()
 
     async def start(self) -> None:
         self.ctx.device_gone_listeners.append(self._on_device_gone)
 
     async def stop(self) -> None:
-        for chat in list(self.chats.values()):
-            await chat.stop()
+        for chat in self.chats.values():
+            chat.watchers.clear()
+            chat._pending.clear()
+            if chat._poll_task is not None:
+                chat._poll_task.cancel()
+                try:
+                    await chat._poll_task
+                except (asyncio.CancelledError, Exception):
+                    pass
+                chat._poll_task = None
 
     def _on_device_gone(self, device: str) -> None:
         for chat in self.chats.values():
             if device in chat.watchers:
                 chat.watchers.discard(device)
-                if chat.state == "idle":
-                    chat._schedule_idle_stop()
-
-    # --- zapamćeni razgovori -------------------------------------------------
-
-    def _store(self) -> Path:
-        return projects._data_dir() / "chats.json"
-
-    def _load_sessions(self) -> dict:
-        try:
-            data = json.loads(self._store().read_text())
-            return data if isinstance(data, dict) else {}
-        except (OSError, ValueError):
-            return {}
-
-    def save_session(self, chat: Chat) -> None:
-        data = self._load_sessions()
-        if chat.session:
-            data[chat.id] = {"agent": chat.agent, "path": str(chat.folder), "session": chat.session}
-        else:
-            data.pop(chat.id, None)
-        try:
-            self._store().parent.mkdir(parents=True, exist_ok=True)
-            self._store().write_text(json.dumps(data, indent=1))
-        except OSError as e:
-            self.log.warning("chat: ne mogu sačuvati razgovor: %s", e)
+                chat.unwatch_if_unused()
 
     def _chat(self, agent: str, path: str) -> Chat:
         if agent not in CHAT_AGENTS:
@@ -550,11 +1035,13 @@ class ChatModule(Module):
         cid = chat_id(agent, folder)
         chat = self.chats.get(cid)
         if chat is None:
-            saved = self._load_sessions().get(cid) or {}
-            session = saved.get("session") if isinstance(saved.get("session"), str) else None
-            chat = Chat(self, agent, folder, session)
+            chat = Chat(self, agent, folder)
             self.chats[cid] = chat
         return chat
+
+    def _watch(self, chat: Chat) -> None:
+        chat.watchers.add(current_device.get())
+        chat.watch()
 
     # --- akcije ---------------------------------------------------------------
 
@@ -565,10 +1052,8 @@ class ChatModule(Module):
     @action("open")
     async def open(self, agent: str, path: str) -> dict:
         chat = self._chat(agent, path)
-        if not chat.loaded:
-            await asyncio.to_thread(chat.load_history)
-        chat.watchers.add(current_device.get())
-        chat._cancel_idle_stop()
+        await chat.refresh()
+        self._watch(chat)
         projects.remember_recent(chat.folder)
         return chat.snapshot()
 
@@ -576,8 +1061,7 @@ class ChatModule(Module):
     async def leave(self, agent: str, path: str) -> None:
         chat = self._chat(agent, path)
         chat.watchers.discard(current_device.get())
-        if chat.state == "idle":
-            chat._schedule_idle_stop()
+        chat.unwatch_if_unused()
 
     @action("send")
     async def send(self, agent: str, path: str, text: str) -> dict:
@@ -587,19 +1071,21 @@ class ChatModule(Module):
         if len(text) > MAX_MESSAGE:
             raise BadArgs(f"poruka je preduga (najviše {MAX_MESSAGE} znakova)")
         chat = self._chat(agent, path)
-        chat.watchers.add(current_device.get())
-        if chat.state == "working":
-            raise NotReady("agent još radi; sačekaj ili ga prekini")
+        self._watch(chat)
         await chat.send(text)
         return {"chat": chat.id}
 
-    @action("answer")
-    async def answer(self, agent: str, path: str, request_id: str, allow: bool, always: bool = False) -> None:
-        self._chat(agent, path).answer(request_id, allow, always)
+    @action("choose")
+    async def choose(self, agent: str, path: str, index: int) -> None:
+        await self._chat(agent, path).choose(int(index))
+
+    @action("key")
+    async def key(self, agent: str, path: str, key: str) -> None:
+        await self._chat(agent, path).key(key)
 
     @action("interrupt")
     async def interrupt(self, agent: str, path: str) -> None:
-        self._chat(agent, path).interrupt()
+        await self._chat(agent, path).key("interrupt")
 
     @action("stop")
     async def stop_agent(self, agent: str, path: str) -> None:
@@ -608,10 +1094,12 @@ class ChatModule(Module):
     @action("new")
     async def new(self, agent: str, path: str) -> dict:
         chat = self._chat(agent, path)
-        await chat.stop()
-        chat.session = None
-        chat.items.clear()
-        chat._index.clear()
-        self.save_session(chat)
-        chat._emit()
+        self._watch(chat)
+        await chat.refresh()
+        if chat.state not in ("stopped",):
+            await chat.send(chat.kind.new_command)
         return chat.snapshot()
+
+    @action("commands")
+    async def commands(self, agent: str, path: str) -> dict:
+        return {"commands": await self._chat(agent, path).commands()}
