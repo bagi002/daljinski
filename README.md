@@ -17,6 +17,7 @@ Perfect for a computer hooked up to a TV: lean back on the couch, find a video o
 | 🖱️ **Mouse & keyboard** | The phone as a touchpad (click, two-finger right click, two-finger scroll, drag) and a keyboard for any program, with accented letters and shortcuts (Ctrl+C, Alt+Tab, Super…) |
 | 💻 **Terminal** | The computer's terminal on your phone: bash with colors, typing from the phone's keyboard, a key bar with Ctrl, Esc, Tab, arrows and ^C. vim, htop and nano work too. Scrollback. If the connection drops, the terminal waits for you for 15 minutes. |
 | 🤖 **Projects** | Pick a folder on the computer, open it in VS Code or Cursor, and drive Claude Code, Codex, GitHub Copilot or Cursor Agent from the phone, each in its own terminal. Claude Code and Codex also have a chat view like in VS Code, attached to the same session as the terminal: messages, tool cards, answers to the agent's questions and /command suggestions. The agent keeps working while you're away; come back and continue. Needs `tmux`. |
+| 🐙 **GitHub** | Open GitHub in the computer's browser, search repositories (or list your own) and clone one to the computer's desktop with one tap, then open it in VS Code or in Projects. |
 | 🌐 **Browser** | Open Chrome, search Google, type into fields on the page from the phone's keyboard, Enter, Delete, Tab, back |
 | ⏻ **Power** | Shut down or restart the computer, or **shut down later** (15 min, 30 min, 1 h… or any time you like), with a countdown and a cancel button |
 

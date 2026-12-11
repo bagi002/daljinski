@@ -1,6 +1,7 @@
 package com.btremote.features
 
 import com.btremote.features.browser.BrowserFeature
+import com.btremote.features.github.GithubFeature
 import com.btremote.features.input.InputFeature
 import com.btremote.features.power.PowerFeature
 import com.btremote.features.projects.ProjectsFeature
@@ -16,6 +17,7 @@ object FeatureRegistry {
         InputFeature,
         TerminalFeature,
         ProjectsFeature,
+        GithubFeature,
         BrowserFeature,
         PowerFeature,
     )

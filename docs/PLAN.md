@@ -138,6 +138,11 @@ Bluetooth; sa Bluetooth-a svakih 15 s pokuša preći na Wi‑Fi, a na Wi‑Fi-ju
 | `projects.agents` | opc. `path` | `{"agents":[{"id","name","available","running","chat"}],"editors":[{"id","name","available"}]}` |
 | `projects.open_editor` | `path`, opc. `editor` (`code`, `cursor`) | `{"path","editor"}`: editor na računaru (`projects.open_vscode` = isto sa `code`) |
 | `projects.close_agent` | `agent`, `path` | `{"closed"}`: gasi tmux sesiju agenta |
+| `github.open` | opc. `repo` | `{"url"}`: github.com (ili repozitorij) u Chrome-u na računaru |
+| `github.search` / `github.mine` | `query` / – | `{"repos":[{"full_name","description","stars","language","private","url","updated"}]}`: pretraga / repozitoriji prijavljenog korisnika (`gh auth login`) |
+| `github.clone` | `repo` (`vlasnik/repo`, https ili ssh adresa) | posao `{"id","repo","path","state","progress","percent"?,"error"?}`: kloniranje na radnu površinu u pozadini |
+| `github.clones` / `github.cancel` | – / `id` | `{"clones","desktop"}` / prekini kloniranje |
+| događaj `github.clone` | – | isti oblik kao posao; `state`: `running`/`done`/`error`/`cancelled` |
 | `chat.open` | `agent` (`claude`/`codex`), `path` | `{"chat","seq","state","prompt","activity","footer","items","session"}`: chat nakačen na agenta u njegovoj tmux sesiji (isti kao u terminalu); razgovor iz zapisa agenta |
 | `chat.send` | `agent`, `path`, `text` | `{"chat"}`: poruka ili /komanda se otkuca u terminal agenta (pokrene ga ako ne radi; poruka čeka dok agent ne bude spreman) |
 | `chat.choose` | `agent`, `path`, `index` | `{}`: odgovor na pitanje agenta sa ekrana (strelice do opcije + Enter) |
