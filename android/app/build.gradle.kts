@@ -12,8 +12,8 @@ android {
         applicationId = "com.btremote"
         minSdk = 26
         targetSdk = 36
-        versionCode = 35
-        versionName = "0.15.0"
+        versionCode = 36
+        versionName = "0.15.1"
 
         // Ključ koji smije samo praviti issue-e u repou (prijave iz aplikacije kad računar nema gh).
         // Ne ide u git: čita se iz ~/.config/rclin/report-token ili RCLIN_REPORT_TOKEN.

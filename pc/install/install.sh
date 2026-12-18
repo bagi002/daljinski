@@ -34,6 +34,13 @@ fi
 
 say "Python okruženje: $VENV"
 mkdir -p "$DATA_DIR"
+# Nadogradnja sistema (npr. Ubuntu sa Python 3.13 na 3.14) ostavi venv bez paketa: njegov site-packages
+# je za staru verziju. Tada ga pravimo iznova.
+if [ -x "$VENV/bin/python" ] && ! "$VENV/bin/python" -c \
+        'import os, sys, sysconfig; sys.exit(not os.path.isdir(sysconfig.get_path("purelib")))' 2>/dev/null; then
+    say "Python je nadograđen, pravim okruženje iznova"
+    rm -rf "$VENV"
+fi
 if [ ! -x "$VENV/bin/python" ]; then
     python3 -m venv "$VENV"
 fi
